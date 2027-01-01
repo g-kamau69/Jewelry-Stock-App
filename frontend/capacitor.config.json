@@ -1,0 +1,9 @@
+{
+  "appId": "com.jewelrystock.app",
+  "appName": "Sage Essentials",
+  "webDir": "dist",
+  "backgroundColor": "#17131a",
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#17131a" }
+  }
+}

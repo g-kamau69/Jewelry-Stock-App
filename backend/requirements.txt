@@ -1,0 +1,17 @@
+# Database driver, SQL toolkit and migrations
+psycopg[binary]==3.3.11
+SQLAlchemy==2.1.10
+alembic==1.20.1
+# Reads the .env file
+python-dotenv>=1.0,<2
+# Tests
+pytest==9.2.0
+# The API, the server that runs it, and what its tests use to call it
+fastapi==0.170.8
+uvicorn==0.58.0
+httpx2>=2.0,<3
+# PIN hashing, photo links and the Excel export
+argon2-cffi==25.1.0
+boto3==1.45.11
+xlsxwriter==3.3.8
+openpyxl==3.1.5

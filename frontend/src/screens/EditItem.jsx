@@ -1,0 +1,214 @@
+import { useState } from 'react'
+import { Star, Trash2 } from 'lucide-react'
+import { settings } from '../lib/local.js'
+import { money, moneyText, readGrams, readMoney } from '../lib/money.js'
+import { useShop } from '../shop.js'
+import { PhotoButtons, Thumb } from '../components/Photos.jsx'
+import { say } from '../components/Toast.jsx'
+import { MoneyField, NumberField, SureButton, Tag, TextField } from '../components/ui.jsx'
+import { DetailFields, readDetails, RecentLists } from './itemFields.jsx'
+
+const text = (value) => value ?? ''
+const grams = (value) => (value == null ? '' : String(Number(value)))
+
+const detailsOf = (item) => ({
+  category_id: item.category_id,
+  name: item.name,
+  price_mode: item.price_mode,
+  price: moneyText(item.price_cents),
+  metal: text(item.metal),
+  weight_g: grams(item.weight_g),
+  purity: text(item.purity),
+})
+
+const sizeOf = (variant) => ({
+  id: variant.id,
+  size: text(variant.size),
+  colour: text(variant.colour),
+  price: moneyText(variant.price_cents),
+  low: String(variant.low_level),
+  grams: grams(variant.weight_g_override),
+})
+
+const readSize = (size) => ({
+  size: size.size.trim() || null,
+  colour: size.colour.trim() || null,
+  price_cents: readMoney(size.price),
+  low_level: Number(size.low) || 0,
+  weight_g_override: readGrams(size.grams),
+})
+
+/** Only what she changed is sent, so two people can edit different things. */
+function changes(before, after) {
+  return Object.fromEntries(Object.entries(after).filter(([key, value]) => value !== before[key]))
+}
+
+export default function EditItem({ item, onDone }) {
+  const { actions } = useShop()
+  const [first] = useState(() => ({ details: detailsOf(item), sizes: item.variants.map(sizeOf) }))
+  const [details, setDetails] = useState(first.details)
+  const [sizes, setSizes] = useState(first.sizes)
+  const [errors, setErrors] = useState({})
+
+  const save = async () => {
+    const { errors: wrong, fields } = readDetails(details)
+    const read = sizes.map((size) => ({ id: size.id, fields: readSize(size) }))
+    for (const { id, fields } of read) {
+      if (Object.values(fields).includes(undefined)) wrong[id] = 'Check the numbers for this size'
+    }
+    setErrors(wrong)
+    if (Object.keys(wrong).length) return
+    const name = item.code ?? item.name
+    const changed = changes(readDetails(first.details).fields, fields)
+    // Turning weight pricing off keeps the weight on record.
+    if (fields.price_mode === 'piece') {
+      delete changed.weight_g
+      delete changed.purity
+    }
+    if (Object.keys(changed).length) await actions.editProduct(item.id, name, changed)
+    for (const [i, { id, fields }] of read.entries()) {
+      const changed = changes(readSize(first.sizes[i]), fields)
+      if (!Object.keys(changed).length) continue
+      if ('size' in changed || 'colour' in changed) {
+        changed.label = [fields.size, fields.colour, item.variants.find((v) => v.id === id)?.metal].filter(Boolean).join(' ') || 'Standard'
+      }
+      await actions.editVariant(id, name, changed)
+    }
+    say('Changes saved')
+    onDone()
+  }
+
+  const setStatus = async (status) => {
+    await actions.editProduct(item.id, item.code ?? item.name, { status })
+    say(status === 'archived' ? 'Archived. Its history is kept.' : 'Back in your items')
+    onDone()
+  }
+
+  return (
+    <>
+      <RecentLists />
+      <div className="item-title">
+        <Tag code={item.code} />
+        <h2>Edit {item.name}</h2>
+      </div>
+      <EditPhotos item={item} />
+      <DetailFields value={details} onChange={(more) => setDetails((old) => ({ ...old, ...more }))} errors={errors} />
+      {sizes.map((size) => {
+        const variant = item.variants.find((v) => v.id === size.id)
+        const set = (field) => (value) => setSizes((old) => old.map((s) => (s.id === size.id ? { ...s, [field]: value } : s)))
+        return (
+          <fieldset className="size-box" key={size.id}>
+            <legend>{variant?.label}</legend>
+            <div className="pair">
+              <TextField label="Size" value={size.size} onChange={set('size')} maxLength={40} />
+              <TextField label="Colour" list="recent-colour" value={size.colour} onChange={set('colour')} maxLength={40} />
+            </div>
+            <div className="pair">
+              <MoneyField label="Selling price" placeholder="Same as above" value={size.price} onChange={set('price')} />
+              <NumberField label="Show Low at" value={size.low} onChange={set('low')} />
+            </div>
+            {details.price_mode === 'weight' && <TextField label="Grams, if different" inputMode="decimal" value={size.grams} onChange={set('grams')} />}
+            {variant?.avg_cost_cents != null && <p className="hint">Average buying price: {money(variant.avg_cost_cents)}</p>}
+            {errors[size.id] && <p className="error">{errors[size.id]}</p>}
+          </fieldset>
+        )
+      })}
+      <button className="button button-wide" onClick={save}>Save changes</button>
+      <AddSize item={item} />
+      {item.status === 'archived' ? (
+        <button className="button button-quiet button-wide" onClick={() => setStatus('active')}>Bring back to items</button>
+      ) : (
+        <SureButton className="button button-quiet button-wide" sure="Yes, archive it" onSure={() => setStatus('archived')}>Archive this item</SureButton>
+      )}
+    </>
+  )
+}
+
+function EditPhotos({ item }) {
+  const { actions, db, call, sync } = useShop()
+  const [busy, setBusy] = useState(false)
+  const online = async (work, done) => {
+    setBusy(true)
+    try {
+      await work()
+      say(done)
+      sync.run()
+    } catch (error) {
+      say(error.status === 0 ? 'This needs a connection' : error.message)
+    }
+    setBusy(false)
+  }
+  const last = Math.max(-1, ...item.photos.map((p) => p.sort_order ?? 0))
+  return (
+    <div className="field">
+      <span className="label">Photos</span>
+      <ul className="draft-photos">
+        {item.photos.map((photo, i) => (
+          <li key={photo.id}>
+            <button
+              type="button"
+              disabled={busy || photo.queued || photo.is_cover}
+              aria-label={photo.is_cover ? 'Cover photo' : `Make photo ${i + 1} the cover`}
+              onClick={() => online(() => call('PATCH', `/photos/${photo.id}`, { is_cover: true }), 'Cover changed')}
+            >
+              <Thumb photo={photo} code={item.code} />
+              {photo.is_cover && <span className="cover"><Star size={14} aria-hidden /> Cover</span>}
+              {photo.queued && <span className="cover">Not sent</span>}
+            </button>
+            <SureButton
+              className="remove"
+              sure="Sure?"
+              onSure={() =>
+                photo.queued
+                  ? db.photoQueue.delete(photo.id)
+                  : online(() => call('DELETE', `/photos/${photo.id}`), 'Photo removed')
+              }
+            >
+              <Trash2 size={16} aria-label={`Remove photo ${i + 1}`} />
+            </SureButton>
+          </li>
+        ))}
+      </ul>
+      <PhotoButtons room={6 - item.photos.length} onPhotos={(photos) => actions.addPhotos(item.id, photos, last + 1)} />
+    </div>
+  )
+}
+
+function AddSize({ item }) {
+  const { actions } = useShop()
+  const [open, setOpen] = useState(false)
+  const [size, setSize] = useState({ size: '', count: '', price: '', cost: '' })
+  const [error, setError] = useState(null)
+  const set = (field) => (value) => setSize((old) => ({ ...old, [field]: value }))
+  if (!open) return <button className="button button-quiet button-wide" onClick={() => setOpen(true)}>Add a size</button>
+
+  const save = async () => {
+    const price_cents = readMoney(size.price)
+    const unit_cost_cents = readMoney(size.cost)
+    if (!size.size.trim()) return setError('Name the size')
+    if (price_cents === undefined || unit_cost_cents === undefined) return setError('Type prices like 1200')
+    await actions.addVariant(item.id, item.code ?? item.name, {
+      size: size.size.trim(), price_cents, unit_cost_cents,
+      opening_count: Number(size.count) || 0,
+      low_level: settings.get().lowLevel,
+    })
+    say(`Size ${size.size.trim()} added`)
+    setOpen(false)
+    setSize({ size: '', count: '', price: '', cost: '' })
+  }
+  return (
+    <fieldset className="size-box">
+      <legend>New size</legend>
+      <div className="pair">
+        <TextField label="Size" value={size.size} onChange={set('size')} maxLength={40} autoFocus />
+        <NumberField label="How many now" placeholder="0" value={size.count} onChange={set('count')} />
+      </div>
+      <div className="pair">
+        <MoneyField label="Selling price" placeholder="Same as above" value={size.price} onChange={set('price')} />
+        <MoneyField label="Buying price" placeholder="Optional" value={size.cost} onChange={set('cost')} />
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="button button-wide" onClick={save}>Add this size</button>
+    </fieldset>
+  )
+}

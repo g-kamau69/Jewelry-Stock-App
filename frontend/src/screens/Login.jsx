@@ -1,0 +1,91 @@
+import { useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import { openDb, welcome } from '../lib/db.js'
+import { session } from '../lib/local.js'
+import { brand } from '../brand/index.js'
+import { Field, TextField } from '../components/ui.jsx'
+
+export default function Login({ call }) {
+  // Someone who has used this phone before goes straight to the form.
+  const [started, setStarted] = useState(() => Boolean(session.get().user))
+  return started ? <Form call={call} /> : <Welcome onStart={() => setStarted(true)} />
+}
+
+function Welcome({ onStart }) {
+  return (
+    <main className="welcome">
+      <img src={brand.photo} alt="" />
+      <div className="welcome-words">
+        <h1>{brand.name}</h1>
+        <p>Know what is left of every piece.</p>
+        <button className="button button-light button-wide" onClick={onStart}>Log in</button>
+      </div>
+    </main>
+  )
+}
+
+function Form({ call }) {
+  const [phone, setPhone] = useState(() => session.get().user?.phone ?? '')
+  const [pin, setPin] = useState('')
+  const [seePin, setSeePin] = useState(false)
+  const [forgot, setForgot] = useState(false)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const logIn = async (event) => {
+    event.preventDefault()
+    if (!phone.trim()) return setError('Type your phone number')
+    if (!/^\d{4,8}$/.test(pin)) return setError('A PIN is 4 to 8 digits')
+    setBusy(true)
+    setError(null)
+    try {
+      const { token, user, shop } = await call('POST', '/auth/login', { phone, pin })
+      const db = openDb(shop.id)
+      await welcome(db, user)
+      db.close()
+      session.set({ token, user, shop })
+    } catch (problem) {
+      setError(problem.status === 0 ? 'No connection. You need the internet to log in.' : problem.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="login">
+      <header>
+        <img src={brand.logo} width="420" height="144" alt={brand.name} />
+        <h1>Log in to your shop</h1>
+      </header>
+      <form onSubmit={logIn} noValidate>
+        <TextField label="Phone number" type="tel" autoComplete="username" placeholder="0712 345 678" value={phone} onChange={setPhone} />
+        <Field label="PIN">
+          {(id) => (
+            <div className="with-button">
+              <input
+                id={id}
+                type={seePin ? 'text' : 'password'}
+                inputMode="numeric"
+                autoComplete="current-password"
+                placeholder="Your PIN"
+                maxLength={8}
+                value={pin}
+                onChange={(event) => setPin(event.target.value)}
+              />
+              <button type="button" className="icon-button" aria-label={seePin ? 'Hide PIN' : 'Show PIN'} onClick={() => setSeePin(!seePin)}>
+                {seePin ? <Eye size={20} aria-hidden /> : <EyeOff size={20} aria-hidden />}
+              </button>
+            </div>
+          )}
+        </Field>
+        <button type="button" className="text-button forgot" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>
+          Forgot your PIN?
+        </button>
+        {forgot && <p className="hint">The shop’s owner can give you a new one, under More, then Staff.</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="button button-wide" disabled={busy}>
+          {busy ? 'Logging in' : 'Log in'}
+        </button>
+      </form>
+    </main>
+  )
+}

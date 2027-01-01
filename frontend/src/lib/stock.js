@@ -1,0 +1,214 @@
+// What she sees = what the server last said + what this phone did since.
+//
+// Counts are worked out here every time and never saved. So a retry, a late
+// reply or a refused change can never leave a wrong count behind.
+import { sellingPrice } from './money.js'
+
+// Made once: building one of these for every comparison is slow on a phone.
+const inOrder = new Intl.Collator('en', { numeric: true })
+/** NK-9 before NK-10. */
+export const compareCodes = (a, b) => inOrder.compare(a ?? '', b ?? '')
+
+const SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+
+function bySize(a, b) {
+  const [x, y] = [a, b].map((v) => SIZES.indexOf((v.size ?? '').toUpperCase()))
+  if (x !== y) return (x < 0 ? 99 : x) - (y < 0 ? 99 : y)
+  return compareCodes(a.code, b.code)
+}
+
+function status(variant) {
+  if (variant.needsCheck || variant.on_hand < 0) return 'check'
+  if (variant.on_hand === 0) return 'sold_out'
+  return variant.on_hand <= variant.low_level ? 'low' : 'ok'
+}
+
+function finish(product) {
+  product.variants.sort(bySize)
+  for (const variant of product.variants) {
+    variant.price = sellingPrice(product, variant)
+    variant.status = status(variant)
+  }
+  product.total = product.variants.reduce((sum, v) => sum + v.on_hand, 0)
+}
+
+/** Products as the server last described them: a Map of id -> product. */
+export function serverStock({ products, variants, photos, photoQueue }) {
+  const items = new Map()
+  for (const row of products) items.set(row.id, { ...row, variants: [], photos: [] })
+  for (const row of variants) {
+    items.get(row.product_id)?.variants.push({
+      ...row,
+      // The server says "check" for a count below zero too. That part is
+      // worked out again here, because the count may change.
+      needsCheck: row.status === 'check' && row.on_hand >= 0,
+    })
+  }
+  const here = new Set()
+  for (const photo of photos) {
+    if (photo.status !== 'uploaded') continue
+    here.add(photo.id)
+    items.get(photo.product_id)?.photos.push(photo)
+  }
+  for (const item of items.values()) {
+    item.photos.sort((a, b) => b.is_cover - a.is_cover || a.sort_order - b.sort_order)
+    addQueued(item, photoQueue, here)
+    finish(item)
+  }
+  return items
+}
+
+function addQueued(item, photoQueue, here = new Set()) {
+  const mine = photoQueue.filter((p) => p.product_id === item.id && !here.has(p.id))
+  mine.sort((a, b) => a.sort_order - b.sort_order)
+  item.photos.push(...mine.map(({ id, product_id }) => ({ id, product_id, queued: true })))
+}
+
+function newVariant(productId, fields) {
+  const kind = [fields.size, fields.colour, fields.metal].filter(Boolean).join(' ')
+  return {
+    low_level: 1,
+    price_cents: null,
+    weight_g_override: null,
+    size: null,
+    colour: null,
+    metal: null,
+    ...fields,
+    label: fields.label ?? (kind || 'Standard'),
+    product_id: productId,
+    code: null, // the server makes the code
+    avg_cost_cents: null,
+    on_hand: fields.opening_count ?? 0,
+    needsCheck: false,
+  }
+}
+
+const owners = new WeakMap()
+/** Which product each size belongs to. Worked out once for each `base`. */
+function ownersOf(base) {
+  if (!owners.has(base)) {
+    const map = new Map()
+    for (const item of base.values()) for (const v of item.variants) map.set(v.id, item.id)
+    owners.set(base, map)
+  }
+  return owners.get(base)
+}
+
+/** The server's stock with this phone's own changes on top. */
+export function withOps(base, ops, photoQueue = []) {
+  if (!ops.length) return base
+  const items = new Map(base)
+  const touched = new Map()
+  const added = new Map() // variant id -> product id, for sizes made here
+  const known = ownersOf(base)
+
+  // Copy a product before changing it, so `base` stays as it was.
+  const edit = (id) => {
+    if (!touched.has(id)) {
+      const item = items.get(id)
+      if (!item) return null
+      const copy = { ...item, waiting: true, variants: item.variants.map((v) => ({ ...v })) }
+      touched.set(id, copy)
+      items.set(id, copy)
+    }
+    return touched.get(id)
+  }
+  const editVariant = (id) => edit(added.get(id) ?? known.get(id))?.variants.find((v) => v.id === id)
+  const addVariant = (item, fields) => {
+    if (item.variants.some((v) => v.id === fields.id)) return
+    item.variants.push(newVariant(item.id, fields))
+    added.set(fields.id, item.id)
+  }
+
+  for (const { op_id, op_type, payload, effects = [] } of ops) {
+    if (op_type === 'create_product') {
+      if (!items.has(op_id)) {
+        const { variants, ...fields } = payload
+        const item = { ...fields, id: op_id, code: null, status: 'active', variants: [], photos: [] }
+        addQueued(item, photoQueue)
+        items.set(op_id, item)
+        for (const fields of variants) addVariant(edit(op_id), fields)
+      }
+    } else if (op_type === 'add_variant') {
+      const item = edit(payload.product_id)
+      if (item) addVariant(item, { ...payload, id: op_id })
+    } else if (op_type === 'edit_product') {
+      const { product_id, ...fields } = payload
+      const item = edit(product_id)
+      if (item) Object.assign(item, fields)
+    } else if (op_type === 'edit_variant') {
+      const { variant_id, ...fields } = payload
+      const variant = editVariant(variant_id)
+      if (variant) Object.assign(variant, fields)
+    } else if (op_type === 'count_line') {
+      const variant = editVariant(payload.variant_id)
+      if (variant) variant.needsCheck = false
+    }
+    for (const { variant_id, change } of effects) {
+      const variant = editVariant(variant_id)
+      if (variant) variant.on_hand += change
+    }
+  }
+  for (const item of touched.values()) finish(item)
+  return items
+}
+
+/** The one word or number on a picture in the grid. */
+export function badge(item) {
+  if (item.variants.some((v) => v.status === 'check')) return { kind: 'check', text: 'Check count' }
+  if (item.total === 0) return { kind: 'sold_out', text: 'Sold out' }
+  if (item.variants.some((v) => v.status !== 'ok')) return { kind: 'low', text: `Low ${item.total}` }
+  return { kind: 'ok', text: `${item.total} left` }
+}
+
+/** "42" finds NK-0042. Every word typed must be in the code or the name. */
+export function search(items, text) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return items
+  return items.filter((item) => {
+    const all = [item.code, item.name, ...item.variants.map((v) => v.code)].join(' ').toLowerCase()
+    return words.every((word) => all.includes(word))
+  })
+}
+
+const KINDS = { sale: 'sale', void_sale: 'void', return: 'return', intake: 'intake', count_line: 'fix' }
+
+/**
+ * One size's history, newest first: the server's moves, plus what this phone
+ * has not sent. Each sale line says how many of its pieces are still out.
+ */
+export function history(moves, ops, variantId) {
+  const seen = new Set(moves.map((m) => `${m.kind} ${Date.parse(m.happened_at)}`))
+  const mine = []
+  for (const op of ops) {
+    const kind = KINDS[op.op_type]
+    if (!kind || seen.has(`${kind} ${Date.parse(op.happened_at)}`)) continue
+    for (const effect of op.effects ?? []) {
+      if (effect.variant_id !== variantId || !effect.change) continue
+      mine.push({
+        id: op.op_id,
+        kind,
+        change: effect.change,
+        reason: op.payload.reason ?? null,
+        ref_id: op.payload.sale_id ?? op.op_id,
+        happened_at: op.happened_at,
+        waiting: true,
+      })
+    }
+  }
+  const all = [...moves, ...mine]
+  const out = new Map()
+  const undone = new Set()
+  for (const { kind, ref_id, change } of all) {
+    if (!['sale', 'void', 'return'].includes(kind)) continue
+    out.set(ref_id, (out.get(ref_id) ?? 0) - change)
+    if (kind === 'void') undone.add(ref_id)
+  }
+  return all
+    .map((move) =>
+      move.kind === 'sale'
+        ? { ...move, still_out: out.get(move.ref_id), undone: undone.has(move.ref_id) }
+        : move,
+    )
+    .sort((a, b) => Date.parse(b.happened_at) - Date.parse(a.happened_at))
+}

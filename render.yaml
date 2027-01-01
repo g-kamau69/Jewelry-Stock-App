@@ -1,0 +1,26 @@
+# Tells Render how to run the online version. In Render: New, Blueprint, then
+# pick this repository. It asks for the values marked "sync: false".
+services:
+  - type: web
+    name: jewelry-stock
+    runtime: docker
+    region: frankfurt # next to the Neon database, which must be there too
+    plan: free # sleeps when unused. Change to 0.5c-512mb when the shop uses it daily
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths: [backend/**, frontend/**, Dockerfile, .dockerignore, render.yaml]
+      ignoredPaths: [frontend/ios/**, frontend/android/**, backend/tests/**]
+    envVars:
+      - key: DATABASE_URL # from Neon, with connection pooling turned off
+        sync: false
+      - key: S3_BUCKET # the photo bucket
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_KEY_ID
+        sync: false
+      - key: S3_SECRET
+        sync: false
