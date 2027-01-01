@@ -73,9 +73,15 @@ export function createActions({ db, user, deviceId, poke, onFail }) {
     addVariant: (productId, name, fields) =>
       save([op('add_variant', { product_id: productId, ...fields }, { label: `New size or colour for ${name}` })]),
 
-    /** Many at once, from a spreadsheet. */
-    addProducts: (products) =>
-      save(products.map((product) => op('create_product', product, { label: `New item: ${product.name}` }))),
+    /** Many at once, from a spreadsheet or from photos. `photos` has a list for
+     *  each product, in the same order. */
+    addProducts(products, { photos = [], ...more } = {}) {
+      const ops = products.map((product) => op('create_product', product, { label: `New item: ${product.name}` }))
+      const queue = photos.flatMap((list, i) =>
+        list.map((photo, index) => ({ ...photo, product_id: ops[i].op_id, sort_order: index })),
+      )
+      return save(ops, { ...more, photos: queue })
+    },
 
     hold: ({ variant, name, qty, customer, until }) =>
       save([op('hold', { variant_id: variant.id, qty, customer, until }, { label: `Reserve ${qty} ${name} for ${customer}` })]),

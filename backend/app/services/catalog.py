@@ -31,7 +31,7 @@ from app.schemas import (
     VariantOut,
     now,
 )
-from app.services import photo_search, stock, storage
+from app.services import photo_details, photo_search, stock, storage
 from app.services.ops import Actor
 
 MAX_PHOTOS = 20  # enough for a few of each colour
@@ -270,7 +270,7 @@ def add_product(db: Session, actor: Actor, data: ProductIn) -> ProductOut:
     product = Product(
         shop_id=actor.shop_id,
         code=f"{category.code_prefix}-{category.next_number:04d}",
-        **data.model_dump(exclude={"variants", "happened_at", "device_id"}),
+        **data.model_dump(exclude={"variants", "photo_details_id", "happened_at", "device_id"}),
     )
     check_weight(product)
     category.next_number += 1
@@ -279,6 +279,8 @@ def add_product(db: Session, actor: Actor, data: ProductIn) -> ProductOut:
     # The one "Standard" variant reuses the product's own id.
     for variant in data.variants or [VariantIn(id=data.id)]:
         make_variant(db, actor, product, variant.id, variant, data)
+    if data.photo_details_id:
+        photo_details.piece_saved(db, actor, data.photo_details_id, product.id)
     return product_out(db, actor, product.id)
 
 

@@ -31,14 +31,15 @@ export async function getMeta(db, key) {
 }
 
 /**
- * Save changes made on this phone, all together or not at all.
- * `also` runs in the same transaction, for example to clear a draft.
+ * Save changes made on this phone, all together or not at all. Drafts are
+ * cleared, or put back with what is left, in the same transaction.
  */
-export function saveOps(db, ops, { photos = [], clearDrafts = [] } = {}) {
+export function saveOps(db, ops, { photos = [], clearDrafts = [], drafts = [] } = {}) {
   return db.transaction('rw', db.outbox, db.photoQueue, db.drafts, async () => {
     await db.outbox.bulkAdd(ops.map((op) => ({ ...op, state: 'waiting' })))
     if (photos.length) await db.photoQueue.bulkAdd(photos)
     if (clearDrafts.length) await db.drafts.bulkDelete(clearDrafts)
+    if (drafts.length) await db.drafts.bulkPut(drafts)
   })
 }
 

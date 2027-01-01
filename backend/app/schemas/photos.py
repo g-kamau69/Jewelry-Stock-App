@@ -61,3 +61,18 @@ class SearchAnswer(BaseModel):
     """Which piece it was. Empty means none of the ones shown."""
 
     product_id: UUID | None = None
+
+
+class PhotoDetailsOut(BaseModel):
+    """What a photo seems to show. Empty means: not sure, so she fills it in.
+
+    There is no field for karat, weight or plating. A photo can not show them.
+    """
+
+    id: UUID
+    status: Literal["waiting", "ready", "failed"]
+    category_id: UUID | None = None
+    style: str | None = None  # pendant, hoop, bangle
+    design: str | None = None  # heart, cross, flower
+    metal: str | None = None  # only how it looks, like "Gold-coloured"
+    colour: str | None = None

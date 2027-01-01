@@ -23,6 +23,7 @@ import Login from './screens/Login.jsx'
 import Items from './screens/Items.jsx'
 import ItemSheet from './screens/ItemSheet.jsx'
 import AddItem from './screens/AddItem.jsx'
+import AddFromPhotos from './screens/AddFromPhotos.jsx'
 import Restock from './screens/Restock.jsx'
 import ImportPieces from './screens/ImportPieces.jsx'
 import FindByPhoto from './screens/FindByPhoto.jsx'
@@ -169,6 +170,7 @@ function Screens({ problems, isOwner }) {
         </div>
         {tab === 'items' && <OpenItem path={rest.join('/')} />}
         {tab === 'add' && <AddItem savedId={rest[1]} />}
+        {tab === 'capture' && <AddFromPhotos />}
         {tab === 'restock' && <Restock key={rest[0] ?? ''} itemId={rest[0]} />}
         {tab === 'find' && <FindByPhoto />}
         {tab === 'count' && <QuickCount />}
@@ -216,7 +218,7 @@ function Tabs({ tab, problems, isOwner }) {
   // A laptop has room for the sales page. On a phone it is under More.
   const withSales = useWide() && isOwner
   const tabs = withSales ? [...TABS.slice(0, 3), SALES, TABS[3]] : TABS
-  const under = { find: 'items', count: 'more', import: 'more', sales: withSales ? 'sales' : 'more' }
+  const under = { find: 'items', capture: 'add', count: 'more', import: 'more', sales: withSales ? 'sales' : 'more' }
   const at = tabs.findIndex(([id]) => id === (under[tab] ?? tab))
   return (
     <nav className="tabs">
