@@ -19,8 +19,8 @@ defaults:
     working-directory: frontend
 
 env:
-  # Set under Settings, Secrets and variables, Actions, Variables.
-  VITE_API_URL: ${{ vars.API_URL }}
+  # The online server. The variable API_URL (Settings, Actions) can replace it.
+  VITE_API_URL: ${{ vars.API_URL || 'https://jewelry-stock.onrender.com' }}
 
 jobs:
   android:
