@@ -102,6 +102,7 @@ export function createSync({ db, call, onLoggedOut, mayUpload = () => true, put 
       await db.meta.bulkPut([
         { key: 'since', value: data.next_since },
         { key: 'last_sync', value: Date.now() },
+        { key: 'photo_search', value: Boolean(data.photo_search) },
       ])
     })
   }

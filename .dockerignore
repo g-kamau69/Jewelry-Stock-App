@@ -11,3 +11,4 @@ frontend/dist
 frontend/ios
 frontend/android
 **/.env*
+backend/ai-models

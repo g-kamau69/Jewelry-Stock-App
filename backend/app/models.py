@@ -7,8 +7,19 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import JSON, BigInteger, DateTime, FetchedValue, Numeric, Text, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    FetchedValue,
+    Numeric,
+    Text,
+    cast,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column
+from sqlalchemy.types import UserDefinedType
 
 
 class Base(DeclarativeBase):
@@ -236,3 +247,58 @@ class ProcessedOp(Base):
     op_type: Mapped[str]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
     result: Mapped[dict] = mapped_column(JSON)
+
+
+# ---- Photo AI ---------------------------------------------------------------
+
+
+class Vector(UserDefinedType):
+    """A list of numbers, kept by the pgvector extension."""
+
+    cache_ok = True
+
+    def get_col_spec(self, **kw):
+        return "vector"
+
+    def bind_processor(self, dialect):
+        return lambda numbers: "[" + ",".join(map(str, numbers)) + "]"
+
+    def bind_expression(self, value):
+        return cast(value, self)
+
+
+class Job(InShop, Base):
+    __tablename__ = "jobs"
+
+    kind: Mapped[str]
+    ref_id: Mapped[UUID]
+    status: Mapped[str] = mapped_column(default="waiting")
+    tries: Mapped[int] = mapped_column(default=0)
+    run_after: Mapped[datetime] = mapped_column(server_default=func.now())
+    error: Mapped[str | None]
+    finished_at: Mapped[datetime | None]
+
+
+class PhotoEmbedding(Base):
+    __tablename__ = "photo_embeddings"
+
+    shop_id: Mapped[UUID] = mapped_column(primary_key=True)
+    model: Mapped[str] = mapped_column(primary_key=True)
+    photo_id: Mapped[UUID] = mapped_column(primary_key=True)
+    vector: Mapped[list[float]] = mapped_column(Vector)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Suggestion(InShop, Base):
+    __tablename__ = "ai_suggestions"
+
+    user_id: Mapped[UUID]
+    kind: Mapped[str]
+    status: Mapped[str] = mapped_column(default="waiting")
+    photo: Mapped[bytes | None] = deferred(mapped_column())
+    model: Mapped[str | None]
+    took_ms: Mapped[int | None]
+    said: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+    answer: Mapped[str | None]
+    product_id: Mapped[UUID | None]
+    answered_at: Mapped[datetime | None]

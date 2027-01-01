@@ -29,11 +29,9 @@ export function Thumb({ photo, code, alt = '' }) {
   return <span className="thumb thumb-none">{photo ? code : 'No photo'}</span>
 }
 
-/**
- * Take or pick photos. They come out already made small.
- * Find by photo (phase 2) can use this same button.
- */
-export function PhotoButtons({ room, onPhotos }) {
+/** Take or pick photos. They come out already made small. Find by photo needs
+ *  a `single` one. */
+export function PhotoButtons({ room, single, onPhotos }) {
   const [busy, setBusy] = useState(false)
 
   const read = async (event) => {
@@ -56,8 +54,8 @@ export function PhotoButtons({ room, onPhotos }) {
         <input type="file" accept="image/*" capture="environment" disabled={busy} onChange={read} />
       </label>
       <label className="button button-quiet">
-        <Images size={20} aria-hidden /> Pick photos
-        <input type="file" accept="image/*" multiple disabled={busy} onChange={read} />
+        <Images size={20} aria-hidden /> {single ? 'Pick a photo' : 'Pick photos'}
+        <input type="file" accept="image/*" multiple={!single} disabled={busy} onChange={read} />
       </label>
     </div>
   )

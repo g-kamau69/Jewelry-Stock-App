@@ -1,0 +1,5 @@
+# Only for app.worker, which runs the photo model. The API does not need these.
+-r requirements.txt
+numpy==2.6.0
+Pillow==13.0.0
+onnxruntime==1.32.0
