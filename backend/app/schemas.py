@@ -21,6 +21,16 @@ def no_nul(value: str) -> str:
     return value
 
 
+def real_time(value: datetime) -> datetime:
+    """A phone's clock can be wrong, but not by centuries."""
+    if not 1900 <= value.year < 3000:
+        raise ValueError("This date is not possible")
+    return value
+
+
+When = Annotated[AwareDatetime, AfterValidator(real_time)]
+
+
 def words(longest: int):
     return Annotated[
         str,
@@ -51,7 +61,7 @@ class Action(BaseModel):
     """Something done on a phone. The id is made there, once per action."""
 
     id: UUID
-    happened_at: AwareDatetime = Field(default_factory=now)
+    happened_at: When = Field(default_factory=now)
     device_id: Short | None = None
 
 
@@ -259,7 +269,7 @@ class PhotoIn(BaseModel):
     product_id: UUID
     bytes: int = Field(gt=0, le=2_000_000)
     thumb_bytes: int = Field(gt=0, le=200_000)
-    taken_at: AwareDatetime | None = None
+    taken_at: When | None = None
     sort_order: Count = 0
 
 
@@ -375,7 +385,7 @@ class HoldIn(Action):
     variant_id: UUID
     qty: Qty = 1
     customer: Name
-    until: AwareDatetime | None = None
+    until: When | None = None
 
 
 class CloseHoldIn(Action):
@@ -524,11 +534,11 @@ class SheetOut(BaseModel):
 
 class Op(BaseModel):
     op_id: UUID
-    op_type: str
+    op_type: Short
     payload: dict
     user_id: UUID
     device_id: Short | None = None
-    happened_at: AwareDatetime
+    happened_at: When
 
 
 class PushIn(BaseModel):

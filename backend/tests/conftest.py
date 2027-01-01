@@ -4,6 +4,7 @@ The tests use their own database, jewelry_test. It is deleted and built again
 from the migrations on every run, so your real data is never touched and you
 can edit an unused migration as often as you like.
 """
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -18,6 +19,7 @@ from psycopg import sql
 from sqlalchemy import create_engine, pool, select
 from sqlalchemy.orm import Session
 
+from app import limits
 from app.database import get_db
 from app.main import app
 from app.models import Category, User, Variant
@@ -108,8 +110,11 @@ def session(test_database):
 
 
 @pytest.fixture
-def api(session):
+def api(session, monkeypatch):
     app.dependency_overrides[get_db] = lambda: session
+    monkeypatch.setattr(limits, "open_db", lambda: nullcontext(session))
+    accounts.places.seen.clear()
+    accounts.strangers.seen.clear()
     yield TestClient(app)
     app.dependency_overrides.clear()
 
