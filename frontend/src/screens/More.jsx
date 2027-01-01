@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { ChevronRight, ClipboardCheck, Download, LogOut, Settings as Gear, TriangleAlert, Users } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronRight, ClipboardCheck, Download, FileSpreadsheet, LogOut, Settings as Gear, TriangleAlert, Users } from 'lucide-react'
 import { dropProblem, retryProblems, unsent } from '../lib/db.js'
 import { knowsWifi, lastSale, session, settings } from '../lib/local.js'
 import { giveFile } from '../lib/native.js'
@@ -78,6 +78,8 @@ function Menu() {
           <Row icon={TriangleAlert} onClick={() => go('/more/problems')} end={<Badge kind="low">{problems.length}</Badge>}>Needs a look</Row>
         )}
         {isOwner && <Row icon={ClipboardCheck} onClick={() => go('/count')}>Quick count</Row>}
+        {isOwner && <Row icon={ChartNoAxesColumn} onClick={() => go('/sales')}>Sales</Row>}
+        {isOwner && <Row icon={FileSpreadsheet} onClick={() => go('/import')}>Load from a spreadsheet</Row>}
         {isOwner && <Row icon={Download} onClick={exportFile} disabled={busy} end={<span />}>{busy ? 'Making the Excel file' : 'Export to Excel'}</Row>}
         {isOwner && <Row icon={Users} onClick={() => go('/more/staff')}>Staff</Row>}
         <Row icon={Gear} onClick={() => go('/more/settings')}>Settings</Row>

@@ -1,17 +1,25 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { CloudUpload } from 'lucide-react'
+import { CloudUpload, LayoutGrid, List } from 'lucide-react'
+import { useWide } from '../hooks/useWide.js'
+import { settings } from '../lib/local.js'
+import { money } from '../lib/money.js'
 import { go } from '../lib/router.js'
 import { badge, compareCodes, search } from '../lib/stock.js'
 import { useSyncLine } from '../hooks/useSyncLine.js'
+import { GENDERS } from './itemFields.jsx'
 import { useShop } from '../shop.js'
 import { SearchBox } from '../components/ItemPicker.jsx'
 import { Thumb } from '../components/Photos.jsx'
-import { Badge, Empty, Notice, Tag } from '../components/ui.jsx'
+import { Badge, Empty, Notice, Swatch, Tag } from '../components/ui.jsx'
 
-const STATUS = [['sold_out', 'Sold out'], ['low', 'Low'], ['check', 'Check']]
+const STATUS = [['sold_out', 'Sold out'], ['low', 'Low'], ['check', 'Check'], ['reserved', 'Reserved'], ['no_photo', 'No photo']]
 const PAGE = 30 // pictures are only fetched for what is on the screen
 
-const has = (status) => (item) => item.variants.some((v) => v.status === status)
+const has = (status) => {
+  if (status === 'reserved') return (item) => item.reserved > 0
+  if (status === 'no_photo') return (item) => !item.photos.length
+  return (item) => item.variants.some((v) => v.status === status)
+}
 
 export default function Items() {
   const shop = useShop()
@@ -21,6 +29,8 @@ export default function Items() {
   const [category, setCategory] = useState(null)
   const [status, setStatus] = useState(null)
   const typed = useDeferredValue(text)
+  const wide = useWide()
+  const asList = settings.use().view === 'list' && wide
 
   const all = useMemo(
     () =>
@@ -58,6 +68,12 @@ export default function Items() {
           )}
         </div>
         <SearchBox value={text} onChange={setText} />
+        {wide && (
+          <div className="view-switch" role="group" aria-label="Show as">
+            <button aria-pressed={asList} aria-label="List" title="List" onClick={() => settings.set({ view: 'list' })}><List size={20} aria-hidden /></button>
+            <button aria-pressed={!asList} aria-label="Photos" title="Photos" onClick={() => settings.set({ view: 'photos' })}><LayoutGrid size={18} aria-hidden /></button>
+          </div>
+        )}
         <div className="chips chips-scroll" role="group" aria-label="Category">
           <button className="chip" aria-pressed={!category} onClick={() => setCategory(null)}>All</button>
           {categories.map(({ id, name }) => (
@@ -66,7 +82,7 @@ export default function Items() {
             </button>
           ))}
         </div>
-        <div className="chips chips-scroll" role="group" aria-label="Status">
+        <div className="chips chips-scroll chips-status" role="group" aria-label="Status">
           {[...STATUS, ...(isOwner && archived ? [['archived', 'Archived']] : [])].map(([id, name]) => (
             <button key={id} className="chip" aria-pressed={status === id} onClick={() => pick(id, status, setStatus)}>
               {name}
@@ -89,7 +105,7 @@ export default function Items() {
           </div>
         )
       ) : shown.length ? (
-        <Grid items={shown} key={`${category} ${status}`} />
+        <Grid items={shown} asList={asList} categories={categories} key={`${category} ${status}`} />
       ) : all.length ? (
         <Empty title="Nothing here">
           <p>No item matches what you picked.</p>
@@ -104,7 +120,7 @@ export default function Items() {
   )
 }
 
-function Grid({ items }) {
+function Grid({ items, asList, categories }) {
   const [limit, setLimit] = useState(PAGE)
   const end = useRef(null)
   const more = items.length > limit
@@ -119,13 +135,67 @@ function Grid({ items }) {
   }, [more, limit])
   return (
     <>
-      <ul className="grid">
-        {items.slice(0, limit).map((item) => <Cell key={item.id} item={item} />)}
-      </ul>
+      {asList ? (
+        <ItemTable items={items.slice(0, limit)} categories={categories} />
+      ) : (
+        <ul className="grid">
+          {items.slice(0, limit).map((item) => <Cell key={item.id} item={item} />)}
+        </ul>
+      )}
       {more && <div ref={end} className="grid-end" />}
     </>
   )
 }
+
+function ItemTable({ items, categories }) {
+  const names = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories])
+  return (
+    <table className="item-table">
+      <thead>
+        <tr><th scope="col">Item</th><th scope="col">Category</th><th scope="col">Sizes and colours</th><th scope="col" className="number">Price</th><th scope="col">In stock</th></tr>
+      </thead>
+      <tbody>
+        {items.map((item) => <Row key={item.id} item={item} category={names.get(item.category_id)} />)}
+      </tbody>
+    </table>
+  )
+}
+
+function priceOf(item) {
+  const prices = item.variants.map((v) => v.price).filter((price) => price != null)
+  if (!prices.length) return 'No price'
+  const [low, high] = [Math.min(...prices), Math.max(...prices)]
+  return low === high ? money(low) : `${money(low)} to ${money(high)}`
+}
+
+const KINDS_SHOWN = 4
+
+const Row = memo(function Row({ item, category }) {
+  const { kind, text } = badge(item)
+  const kinds = item.variants.filter((v) => v.size || v.colour)
+  return (
+    <tr onClick={() => go(`/items/${item.id}`)}>
+      <td>
+        <div className="item-table-name">
+          <Thumb photo={item.photos[0]} code={null} />
+          <div>
+            <button onClick={(event) => { event.stopPropagation(); go(`/items/${item.id}`) }}>{item.name}</button>
+            <small>{item.code ?? 'New'}{item.waiting && ', not sent yet'}</small>
+          </div>
+        </div>
+      </td>
+      <td>{category}{(item.kind || item.gender) && <small className="block">{[item.kind, GENDERS[item.gender]].filter(Boolean).join(', ')}</small>}</td>
+      <td>
+        <span className="kinds">
+          {kinds.slice(0, KINDS_SHOWN).map((v) => <span key={v.id}><Swatch colour={v.colour} />{v.label}</span>)}
+          {kinds.length > KINDS_SHOWN && <span>and {kinds.length - KINDS_SHOWN} more</span>}
+        </span>
+      </td>
+      <td className="number">{priceOf(item)}</td>
+      <td><Badge kind={kind}>{text}</Badge>{item.reserved > 0 && <small className="block">{item.reserved} reserved</small>}</td>
+    </tr>
+  )
+})
 
 const Cell = memo(function Cell({ item }) {
   const { kind, text } = badge(item)
@@ -139,6 +209,7 @@ const Cell = memo(function Cell({ item }) {
         <Tag code={item.code} />
         <span className="hidden">{item.name}</span>
         <Badge kind={kind}>{text}</Badge>
+        {item.reserved > 0 && <small>{item.reserved} reserved</small>}
       </button>
     </li>
   )

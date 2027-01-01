@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRegisterSW } from 'virtual:pwa-register/react'
-import { Boxes, CirclePlus, Ellipsis, PackagePlus } from 'lucide-react'
+import { Boxes, ChartNoAxesColumn, CirclePlus, Ellipsis, PackagePlus } from 'lucide-react'
 import { brand } from './brand/index.js'
 import { makeCall } from './lib/api.js'
 import { keep, restore } from './lib/keepsafe.js'
 import { appReady, buzz, isNative, textFile } from './lib/native.js'
 import { createActions } from './lib/actions.js'
 import { getMeta, openDb } from './lib/db.js'
+import { useWide } from './hooks/useWide.js'
 import { useLeaving } from './lib/leaving.js'
 import { deviceId, mayUpload, session } from './lib/local.js'
 import { go, useRoute } from './lib/router.js'
@@ -20,8 +21,10 @@ import Items from './screens/Items.jsx'
 import ItemSheet from './screens/ItemSheet.jsx'
 import AddItem from './screens/AddItem.jsx'
 import Restock from './screens/Restock.jsx'
+import ImportPieces from './screens/ImportPieces.jsx'
 import QuickCount from './screens/QuickCount.jsx'
 import More from './screens/More.jsx'
+import Sales from './screens/Sales.jsx'
 
 const call = makeCall(() => session.get().token)
 
@@ -92,6 +95,7 @@ function OpenShop({ user, shop }) {
   const variants = useTable(db, 'variants')
   const photos = useTable(db, 'photos')
   const photoQueue = useTable(db, 'photoQueue')
+  const holds = useTable(db, 'holds')
   const outbox = useTable(db, 'outbox')
   const problems = useTable(db, 'problems')
   const since = useLiveQuery(async () => (await getMeta(db, 'last_sync')) ?? 0, [db])
@@ -99,10 +103,10 @@ function OpenShop({ user, shop }) {
   // A sale only changes the outbox, so only the second step runs again.
   const base = useMemo(
     () =>
-      products && variants && photos && photoQueue
-        ? serverStock({ products, variants, photos, photoQueue })
+      products && variants && photos && photoQueue && holds
+        ? serverStock({ products, variants, photos, photoQueue, holds })
         : null,
-    [products, variants, photos, photoQueue],
+    [products, variants, photos, photoQueue, holds],
   )
   const items = useMemo(
     () => (base && outbox ? withOps(base, outbox, photoQueue) : null),
@@ -139,12 +143,12 @@ function OpenShop({ user, shop }) {
   if (!sync) return null
   return (
     <Shop.Provider value={value}>
-      <Screens problems={value.problems.length} />
+      <Screens problems={value.problems.length} isOwner={value.isOwner} />
     </Shop.Provider>
   )
 }
 
-function Screens({ problems }) {
+function Screens({ problems, isOwner }) {
   const [tab, ...rest] = useRoute()
   useScrollPlace(tab === 'items' ? 'items' : [tab, ...rest].join('/'))
   return (
@@ -158,9 +162,11 @@ function Screens({ problems }) {
         {tab === 'add' && <AddItem savedId={rest[1]} />}
         {tab === 'restock' && <Restock key={rest[0] ?? ''} itemId={rest[0]} />}
         {tab === 'count' && <QuickCount />}
+        {tab === 'sales' && <Sales />}
+        {tab === 'import' && <ImportPieces />}
         {tab === 'more' && <More page={rest[0]} />}
       </main>
-      <Tabs tab={tab} problems={problems} />
+      <Tabs tab={tab} problems={problems} isOwner={isOwner} />
     </div>
   )
 }
@@ -194,13 +200,19 @@ const TABS = [
   ['more', 'More', Ellipsis],
 ]
 
-function Tabs({ tab, problems }) {
-  const at = TABS.findIndex(([id]) => id === (tab === 'count' ? 'more' : tab))
+const SALES = ['sales', 'Sales', ChartNoAxesColumn]
+
+function Tabs({ tab, problems, isOwner }) {
+  // A laptop has room for the sales page. On a phone it is under More.
+  const withSales = useWide() && isOwner
+  const tabs = withSales ? [...TABS.slice(0, 3), SALES, TABS[3]] : TABS
+  const under = { count: 'more', import: 'more', sales: withSales ? 'sales' : 'more' }
+  const at = tabs.findIndex(([id]) => id === (under[tab] ?? tab))
   return (
     <nav className="tabs">
       <img className="tabs-logo" src={brand.logo} alt="" />
       <span className="glider" style={{ '--at': Math.max(0, at) }} aria-hidden />
-      {TABS.map(([id, name, Icon]) => (
+      {tabs.map(([id, name, Icon]) => (
         <a
           key={id}
           href={`#/${id}`}

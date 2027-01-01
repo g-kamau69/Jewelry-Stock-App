@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ClipboardCheck, History as HistoryIcon, PackagePlus, Pencil } from 'lucide-react'
+import { Bookmark, ClipboardCheck, History as HistoryIcon, PackagePlus, Pencil } from 'lucide-react'
 import { lastSale } from '../lib/local.js'
 import { buzz } from '../lib/native.js'
 import { money } from '../lib/money.js'
@@ -7,10 +7,12 @@ import { back, go } from '../lib/router.js'
 import { useShop } from '../shop.js'
 import { Thumb } from '../components/Photos.jsx'
 import { say } from '../components/Toast.jsx'
-import { Empty, Left, Sheet, Tag } from '../components/ui.jsx'
+import { Empty, Left, Sheet, Swatch, Tag } from '../components/ui.jsx'
 import EditItem from './EditItem.jsx'
 import FixCount from './FixCount.jsx'
+import { GENDERS } from './itemFields.jsx'
 import History from './History.jsx'
+import Reserve, { Reserved } from './Reserve.jsx'
 import SellForm, { currentChannel, PAYMENTS } from './SellForm.jsx'
 
 export default function ItemSheet({ id, view, leaving }) {
@@ -32,6 +34,7 @@ export default function ItemSheet({ id, view, leaving }) {
   let content
   if (page === 'sell') content = <SellForm item={item} variant={variant} onDone={close} />
   else if (page === 'history') content = <History item={item} />
+  else if (page === 'reserve') content = <Reserve item={item} onDone={close} />
   else if (page === 'fix' && isOwner) content = <FixCount item={item} onDone={close} />
   else if (page === 'edit' && isOwner) content = <EditItem item={item} onDone={close} />
   else content = <Overview item={item} here={here} isOwner={isOwner} />
@@ -52,22 +55,27 @@ function Overview({ item, here, isOwner }) {
       <div className="item-title">
         <Tag code={item.code} />
         <h2>{item.name}</h2>
+        {(item.kind || item.gender) && <p className="hint">{[item.kind, GENDERS[item.gender]].filter(Boolean).join(', ')}</p>}
         {item.price_mode === 'weight' && (
           <p className="hint">{Number(item.weight_g)} g, {item.purity}, {money(item.price_cents)} a gram</p>
         )}
       </div>
       <ul className="sizes">
         {item.variants.map((variant) => (
-          <SizeRow key={variant.id} item={item} variant={variant} channel={channel} payment={last.payment} here={here} />
+          <SizeRow key={variant.id} item={item} variant={variant} channel={channel}  here={here} />
         ))}
       </ul>
+      <Reserved item={item} channel={channel} />
       <p className="hint">
-        One tap saves a sale as {channel?.name ?? 'Shop'}, {PAYMENTS[last.payment]}. To change the
+        One tap saves a sale as {channel?.name ?? 'Shop'}, {PAYMENTS.mpesa}. To change the
         number, price or channel, tap the size or hold the button.
       </p>
       <div className="sheet-actions">
         <button className="button button-quiet" onClick={() => go(`/restock/${item.id}`)}>
           <PackagePlus size={20} aria-hidden /> Restock
+        </button>
+        <button className="button button-quiet" onClick={() => go(`${here}/reserve`)}>
+          <Bookmark size={20} aria-hidden /> Reserve
         </button>
         <button className="button button-quiet" onClick={() => go(`${here}/history`)}>
           <HistoryIcon size={20} aria-hidden /> History
@@ -114,7 +122,7 @@ function Gallery({ item }) {
 
 const HOLD = 500
 
-function SizeRow({ item, variant, channel, payment, here }) {
+function SizeRow({ item, variant, channel, here }) {
   const { actions } = useShop()
   const [locked, setLocked] = useState(false)
   const hold = useRef(null)
@@ -124,13 +132,17 @@ function SizeRow({ item, variant, channel, payment, here }) {
 
   const sell = async () => {
     if (held.current || locked) return
+    if (variant.reserved > 0 && variant.on_hand <= variant.reserved) {
+      say('This one is reserved. Check before you sell it.')
+      return openForm()
+    }
     if (variant.price == null) {
       say(`${name} has no price. Type one.`)
       return openForm()
     }
     setLocked(true) // stops a double tap
     setTimeout(() => setLocked(false), 1000)
-    const saleId = await actions.sell({ variant, name, price: variant.price, channelId: channel?.id ?? null, payment })
+    const saleId = await actions.sell({ variant, name, price: variant.price, channelId: channel?.id ?? null })
     buzz('done')
     say(`Sold 1 ${name}. ${variant.on_hand - 1} left.`, () =>
       actions.undoSale({ saleId, variantId: variant.id, qty: 1, name }),
@@ -141,7 +153,7 @@ function SizeRow({ item, variant, channel, payment, here }) {
   return (
     <li>
       <button className="size-info" onClick={openForm} aria-label={`${variant.label}, ${money(variant.price)}. Sell with other details`}>
-        <strong>{variant.label}</strong>
+        <strong><Swatch colour={variant.colour} />{variant.label}</strong>
         <span>{money(variant.price)}</span>
         <Left key={`${variant.status} ${variant.on_hand}`} variant={variant} />
       </button>

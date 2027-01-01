@@ -92,7 +92,7 @@ export function createSync({ db, call, onLoggedOut, mayUpload = () => true, put 
     checkClock(data.server_time)
     const tables = SERVER_TABLES.map((name) => db[name])
     await db.transaction('rw', [...tables, db.thumbs, db.outbox, db.meta], async () => {
-      for (const name of SERVER_TABLES) if (data[name].length) await db[name].bulkPut(data[name])
+      for (const name of SERVER_TABLES) if (data[name]?.length) await db[name].bulkPut(data[name])
       const removed = data.photos.filter((p) => p.status === 'removed').map((p) => p.id)
       if (removed.length) {
         await db.photos.bulkDelete(removed)

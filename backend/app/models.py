@@ -83,6 +83,8 @@ class Product(Synced, Base):
     metal: Mapped[str | None]
     weight_g: Mapped[Decimal | None]
     purity: Mapped[str | None]
+    kind: Mapped[str | None]
+    gender: Mapped[str | None]
     status: Mapped[str] = mapped_column(default="active")
     notes: Mapped[str | None]
 
@@ -124,6 +126,20 @@ class Channel(Synced, Base):
     group: Mapped[str]
     sort_order: Mapped[int] = mapped_column(default=0)
     active: Mapped[bool] = mapped_column(default=True)
+
+
+class Hold(Synced, Base):
+    __tablename__ = "holds"
+
+    variant_id: Mapped[UUID]
+    qty: Mapped[int]
+    customer: Mapped[str]
+    until: Mapped[datetime | None]
+    status: Mapped[str] = mapped_column(default="open")
+    user_id: Mapped[UUID]
+    device_id: Mapped[str | None]
+    happened_at: Mapped[datetime]
+    closed_at: Mapped[datetime | None]
 
 
 class Sale(InShop, Base):

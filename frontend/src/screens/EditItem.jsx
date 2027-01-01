@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Star, Trash2 } from 'lucide-react'
+import { labelOf } from '../lib/colours.js'
 import { settings } from '../lib/local.js'
 import { money, moneyText, readGrams, readMoney } from '../lib/money.js'
 import { useShop } from '../shop.js'
@@ -17,6 +18,8 @@ const detailsOf = (item) => ({
   price_mode: item.price_mode,
   price: moneyText(item.price_cents),
   metal: text(item.metal),
+  kind: text(item.kind),
+  gender: item.gender ?? null,
   weight_g: grams(item.weight_g),
   purity: text(item.purity),
 })
@@ -44,14 +47,14 @@ function changes(before, after) {
 }
 
 export default function EditItem({ item, onDone }) {
-  const { actions } = useShop()
+  const { actions, categories } = useShop()
   const [first] = useState(() => ({ details: detailsOf(item), sizes: item.variants.map(sizeOf) }))
   const [details, setDetails] = useState(first.details)
   const [sizes, setSizes] = useState(first.sizes)
   const [errors, setErrors] = useState({})
 
   const save = async () => {
-    const { errors: wrong, fields } = readDetails(details)
+    const { errors: wrong, fields } = readDetails(details, categories)
     const read = sizes.map((size) => ({ id: size.id, fields: readSize(size) }))
     for (const { id, fields } of read) {
       if (Object.values(fields).includes(undefined)) wrong[id] = 'Check the numbers for this size'
@@ -59,7 +62,7 @@ export default function EditItem({ item, onDone }) {
     setErrors(wrong)
     if (Object.keys(wrong).length) return
     const name = item.code ?? item.name
-    const changed = changes(readDetails(first.details).fields, fields)
+    const changed = changes(readDetails(first.details, categories).fields, fields)
     // Turning weight pricing off keeps the weight on record.
     if (fields.price_mode === 'piece') {
       delete changed.weight_g
@@ -70,7 +73,7 @@ export default function EditItem({ item, onDone }) {
       const changed = changes(readSize(first.sizes[i]), fields)
       if (!Object.keys(changed).length) continue
       if ('size' in changed || 'colour' in changed) {
-        changed.label = [fields.size, fields.colour, item.variants.find((v) => v.id === id)?.metal].filter(Boolean).join(' ') || 'Standard'
+        changed.label = labelOf({ ...fields, metal: item.variants.find((v) => v.id === id)?.metal })
       }
       await actions.editVariant(id, name, changed)
     }
@@ -174,41 +177,46 @@ function EditPhotos({ item }) {
   )
 }
 
+const BLANK = { size: '', colour: '', count: '', price: '', cost: '' }
+
 function AddSize({ item }) {
   const { actions } = useShop()
   const [open, setOpen] = useState(false)
-  const [size, setSize] = useState({ size: '', count: '', price: '', cost: '' })
+  const [size, setSize] = useState(BLANK)
   const [error, setError] = useState(null)
   const set = (field) => (value) => setSize((old) => ({ ...old, [field]: value }))
-  if (!open) return <button className="button button-quiet button-wide" onClick={() => setOpen(true)}>Add a size</button>
+  if (!open) return <button className="button button-quiet button-wide" onClick={() => setOpen(true)}>Add a size or colour</button>
 
   const save = async () => {
     const price_cents = readMoney(size.price)
     const unit_cost_cents = readMoney(size.cost)
-    if (!size.size.trim()) return setError('Name the size')
+    const kind = { size: size.size.trim() || null, colour: size.colour.trim() || null }
+    if (!kind.size && !kind.colour) return setError('Type a size, a colour or both')
+    if (item.variants.some((v) => labelOf(v).toLowerCase() === labelOf(kind).toLowerCase())) return setError(`${labelOf(kind)} is already here. Use Restock to add more.`)
     if (price_cents === undefined || unit_cost_cents === undefined) return setError('Type prices like 1200')
     await actions.addVariant(item.id, item.code ?? item.name, {
-      size: size.size.trim(), price_cents, unit_cost_cents,
+      ...kind, price_cents, unit_cost_cents,
       opening_count: Number(size.count) || 0,
       low_level: settings.get().lowLevel,
     })
-    say(`Size ${size.size.trim()} added`)
+    say(`${labelOf(kind)} added`)
     setOpen(false)
-    setSize({ size: '', count: '', price: '', cost: '' })
+    setSize(BLANK)
   }
   return (
     <fieldset className="size-box">
-      <legend>New size</legend>
+      <legend>New size or colour</legend>
       <div className="pair">
         <TextField label="Size" value={size.size} onChange={set('size')} maxLength={40} autoFocus />
-        <NumberField label="How many now" placeholder="0" value={size.count} onChange={set('count')} />
+        <TextField label="Colour" list="recent-colour" value={size.colour} onChange={set('colour')} maxLength={40} />
       </div>
+      <NumberField label="How many now" placeholder="0" value={size.count} onChange={set('count')} />
       <div className="pair">
         <MoneyField label="Selling price" placeholder="Same as above" value={size.price} onChange={set('price')} />
         <MoneyField label="Buying price" placeholder="Optional" value={size.cost} onChange={set('cost')} />
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="button button-wide" onClick={save}>Add this size</button>
+      <button className="button button-wide" onClick={save}>Add it</button>
     </fieldset>
   )
 }

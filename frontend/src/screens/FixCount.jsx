@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useShop } from '../shop.js'
+import { ItemHead } from '../components/ItemHead.jsx'
 import { say } from '../components/Toast.jsx'
-import { Choice, NumberField, Tag, TextField } from '../components/ui.jsx'
+import { Choice, NumberField, TextField } from '../components/ui.jsx'
 
 const REASONS = ['Missed sale', 'Lost or stolen', 'Damaged', 'Given away', 'Found extra', 'Typing mistake', 'Other']
 
@@ -48,12 +49,9 @@ export default function FixCount({ item, onDone }) {
 
   return (
     <>
-      <div className="item-title">
-        <Tag code={variant?.code ?? item.code} />
-        <h2>Fix the count of {item.name}</h2>
-      </div>
+      <ItemHead item={item} code={variant?.code}>Fix the count of {item.name}</ItemHead>
       {item.variants.length > 1 && (
-        <Choice label="Which size" options={item.variants.map((v) => [v.id, v.label])} value={id} onChange={setId} />
+        <Choice label="Which one" options={item.variants.map((v) => [v.id, v.label])} value={id} onChange={setId} />
       )}
       {variant && (
         <>

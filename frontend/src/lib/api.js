@@ -23,14 +23,15 @@ export function makeCall(getToken) {
     const headers = {}
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const file = body instanceof Blob
+    if (body !== undefined) headers['Content-Type'] = file ? 'application/octet-stream' : 'application/json'
     let answer
     try {
       answer = await fetch(`${SERVER}/api/v1${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(blob ? 120_000 : 30_000),
+        body: body === undefined || file ? body : JSON.stringify(body),
+        signal: AbortSignal.timeout(blob || file ? 120_000 : 30_000),
       })
       if (answer.ok) {
         if (answer.status === 204) return null

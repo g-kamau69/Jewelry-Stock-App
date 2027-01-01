@@ -53,7 +53,7 @@ function Form({ call }) {
   return (
     <main className="login">
       <header>
-        <img src={brand.logo} width="420" height="144" alt={brand.name} />
+        <img src={brand.logo} width="1625" height="540" alt={brand.name} />
         <h1>Log in to your shop</h1>
       </header>
       <form onSubmit={logIn} noValidate>

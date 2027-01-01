@@ -10,7 +10,7 @@ from app.services import accounts
 
 CATEGORIES = {
     "NK": "Necklaces", "ER": "Earrings", "BR": "Bracelets", "RG": "Rings",
-    "AN": "Anklets", "ST": "Sets", "OT": "Other",
+    "AN": "Anklets", "WT": "Watches", "ST": "Sets", "OT": "Other",
 }
 CHANNELS = {
     "In person": ["Shop (walk-in)", "Market or event", "Phone call or SMS"],

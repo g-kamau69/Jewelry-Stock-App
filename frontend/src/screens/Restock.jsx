@@ -4,6 +4,7 @@ import { money, readMoney } from '../lib/money.js'
 import { go } from '../lib/router.js'
 import { useDraft } from '../hooks/useDraft.js'
 import { useShop } from '../shop.js'
+import { Thumb } from '../components/Photos.jsx'
 import { ItemPicker } from '../components/ItemPicker.jsx'
 import { say } from '../components/Toast.jsx'
 import { MoneyField, Page, Stepper, SureButton, Tag, TextField } from '../components/ui.jsx'
@@ -50,13 +51,14 @@ export default function Restock({ itemId }) {
   return (
     <Page title="Restock">
       <ItemPicker onPick={pick} picked={picked} start={start ? (start.code ?? start.name) : ''} />
-      {!lines.length && <p className="hint">Search for each piece that came in, then tap its size. The list is kept if you leave this screen.</p>}
+      {!lines.length && <p className="hint">Tap the photo of each piece that came in, or search for it. The list is kept if you leave this screen.</p>}
       <ul className="restock-lines">
         {lines.map((line) => {
           const { item, variant } = variants.get(line.variant_id)
           return (
             <li key={line.variant_id}>
               <div className="line-title">
+                <Thumb photo={item.photos[0]} code={null} />
                 <Tag code={variant.code} />
                 <span className="name">{item.name}, {variant.label}</span>
                 <button
