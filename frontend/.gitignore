@@ -5,3 +5,5 @@ dist
 *.jks
 *.keystore
 .kotlin/
+# Links that the iPhone build makes again each time
+ios/App/CapApp-SPM/symlinks/
