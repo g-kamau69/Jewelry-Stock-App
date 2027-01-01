@@ -2,6 +2,7 @@
 //
 // Counts are worked out here every time and never saved. So a retry, a late
 // reply or a refused change can never leave a wrong count behind.
+import { labelOf } from './colours.js'
 import { sellingPrice } from './money.js'
 
 // Made once: building one of these for every comparison is slow on a phone.
@@ -28,17 +29,24 @@ function finish(product) {
   for (const variant of product.variants) {
     variant.price = sellingPrice(product, variant)
     variant.status = status(variant)
+    variant.reserved = variant.holds.reduce((sum, hold) => sum + hold.qty, 0)
   }
+  product.reserved = product.variants.reduce((sum, v) => sum + v.reserved, 0)
   product.total = product.variants.reduce((sum, v) => sum + v.on_hand, 0)
 }
 
 /** Products as the server last described them: a Map of id -> product. */
-export function serverStock({ products, variants, photos, photoQueue }) {
+export function serverStock({ products, variants, photos, photoQueue, holds = [] }) {
   const items = new Map()
   for (const row of products) items.set(row.id, { ...row, variants: [], photos: [] })
+  const held = new Map()
+  for (const hold of holds) {
+    if (hold.status === 'open') held.set(hold.variant_id, [...(held.get(hold.variant_id) ?? []), hold])
+  }
   for (const row of variants) {
     items.get(row.product_id)?.variants.push({
       ...row,
+      holds: held.get(row.id) ?? [],
       // The server says "check" for a count below zero too. That part is
       // worked out again here, because the count may change.
       needsCheck: row.status === 'check' && row.on_hand >= 0,
@@ -65,7 +73,6 @@ function addQueued(item, photoQueue, here = new Set()) {
 }
 
 function newVariant(productId, fields) {
-  const kind = [fields.size, fields.colour, fields.metal].filter(Boolean).join(' ')
   return {
     low_level: 1,
     price_cents: null,
@@ -74,12 +81,13 @@ function newVariant(productId, fields) {
     colour: null,
     metal: null,
     ...fields,
-    label: fields.label ?? (kind || 'Standard'),
+    label: fields.label ?? labelOf(fields),
     product_id: productId,
     code: null, // the server makes the code
     avg_cost_cents: null,
     on_hand: fields.opening_count ?? 0,
     needsCheck: false,
+    holds: [],
   }
 }
 
@@ -101,6 +109,8 @@ export function withOps(base, ops, photoQueue = []) {
   const touched = new Map()
   const added = new Map() // variant id -> product id, for sizes made here
   const known = ownersOf(base)
+  const holdOf = new Map() // hold id -> variant id, for all open ones
+  for (const item of base.values()) for (const v of item.variants) for (const h of v.holds) holdOf.set(h.id, v.id)
 
   // Copy a product before changing it, so `base` stays as it was.
   const edit = (id) => {
@@ -120,7 +130,7 @@ export function withOps(base, ops, photoQueue = []) {
     added.set(fields.id, item.id)
   }
 
-  for (const { op_id, op_type, payload, effects = [] } of ops) {
+  for (const { op_id, op_type, payload, happened_at, effects = [] } of ops) {
     if (op_type === 'create_product') {
       if (!items.has(op_id)) {
         const { variants, ...fields } = payload
@@ -140,6 +150,15 @@ export function withOps(base, ops, photoQueue = []) {
       const { variant_id, ...fields } = payload
       const variant = editVariant(variant_id)
       if (variant) Object.assign(variant, fields)
+    } else if (op_type === 'hold') {
+      const variant = editVariant(payload.variant_id)
+      if (variant && !holdOf.has(op_id)) {
+        variant.holds = [...variant.holds, { ...payload, id: op_id, status: 'open', happened_at }]
+        holdOf.set(op_id, variant.id)
+      }
+    } else if (op_type === 'close_hold') {
+      const variant = editVariant(holdOf.get(payload.hold_id))
+      if (variant) variant.holds = variant.holds.filter((hold) => hold.id !== payload.hold_id)
     } else if (op_type === 'count_line') {
       const variant = editVariant(payload.variant_id)
       if (variant) variant.needsCheck = false
@@ -161,13 +180,15 @@ export function badge(item) {
   return { kind: 'ok', text: `${item.total} left` }
 }
 
-/** "42" finds NK-0042. Every word typed must be in the code or the name. */
+/** "42" finds NK-0042, "men" finds men's watches. Every word typed must be in the code, name or colour. */
 export function search(items, text) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return items
   return items.filter((item) => {
-    const all = [item.code, item.name, ...item.variants.map((v) => v.code)].join(' ').toLowerCase()
-    return words.every((word) => all.includes(word))
+    const all = [item.code, item.name, item.kind, ...item.variants.flatMap((v) => [v.code, v.colour])].join(' ').toLowerCase()
+    // Apart, because "men" is also inside "women".
+    const gender = item.gender ?? ''
+    return words.every((word) => all.includes(word) || gender.startsWith(word))
   })
 }
 

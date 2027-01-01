@@ -139,7 +139,7 @@ class TestShopsAreKeptApart:
         assert other_owner.get("/alerts")["sold_out"] == []
         pulled = other_owner.get("/sync/pull")
         assert (pulled["products"], pulled["variants"]) == ([], [])
-        assert len(pulled["categories"]) == 7
+        assert len(pulled["categories"]) == 8
 
     def test_same_op_id_in_two_shops_never_leaks(self, owner, other_owner):
         sale_id = str(uuid4())

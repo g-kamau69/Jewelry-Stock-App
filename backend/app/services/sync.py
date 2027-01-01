@@ -6,14 +6,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.errors import Problem
-from app.models import Category, Channel, Photo, Product, Shop
+from app.models import Category, Channel, Hold, Photo, Product, Shop
 from app.schemas import (
     AddVariantIn,
     CategoryOut,
     ChannelOut,
+    CloseHoldIn,
     CountIn,
     CountLineIn,
     FinishIn,
+    HoldIn,
+    HoldOut,
     IntakeIn,
     Op,
     OpResult,
@@ -28,7 +31,7 @@ from app.schemas import (
     VoidIn,
     now,
 )
-from app.services import accounts, catalog, sales
+from app.services import accounts, catalog, holds, sales
 from app.services.ops import Actor, run_op
 
 # op_type: (what does it, the shape of the payload, the id the payload must
@@ -41,6 +44,8 @@ OPS = {
     "sale": (sales.add_sale, SaleIn, None, False),
     "void_sale": (sales.void_sale, VoidIn, "sale_id", False),
     "return": (sales.return_items, ReturnIn, "sale_id", False),
+    "hold": (holds.add_hold, HoldIn, None, False),
+    "close_hold": (holds.close_hold, CloseHoldIn, "hold_id", False),
     "intake": (sales.add_intake, IntakeIn, None, False),
     "start_count": (sales.start_count, CountIn, None, True),
     "count_line": (sales.count_line, CountLineIn, "count_id", True),
@@ -131,4 +136,5 @@ def pull(db: Session, actor: Actor, since: int) -> PullOut:
             db, actor, catalog.changed_since(actor.shop_id, since)
         ),
         photos=[catalog.photo_out(photo) for photo in changed(Photo)],
+        holds=[HoldOut.model_validate(row) for row in changed(Hold)],
     )

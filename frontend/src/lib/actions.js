@@ -27,7 +27,7 @@ export function createActions({ db, user, deviceId, poke, onFail }) {
   }
 
   return {
-    sell({ variant, name, qty = 1, price, channelId, payment = 'cash', mpesaRef = null }) {
+    sell({ variant, name, qty = 1, price, channelId, payment = 'mpesa', mpesaRef = null }) {
       const items = [{ variant_id: variant.id, qty, unit_price_cents: price }]
       const payload = { channel_id: channelId, payment_method: payment, mpesa_ref: mpesaRef, items }
       const effects = [{ variant_id: variant.id, change: -qty }]
@@ -66,7 +66,37 @@ export function createActions({ db, user, deviceId, poke, onFail }) {
       save([op('edit_variant', { variant_id: variantId, ...fields }, { label: `Edit ${name}` })]),
 
     addVariant: (productId, name, fields) =>
-      save([op('add_variant', { product_id: productId, ...fields }, { label: `New size for ${name}` })]),
+      save([op('add_variant', { product_id: productId, ...fields }, { label: `New size or colour for ${name}` })]),
+
+    /** Many at once, from a spreadsheet. */
+    addProducts: (products) =>
+      save(products.map((product) => op('create_product', product, { label: `New item: ${product.name}` }))),
+
+    hold: ({ variant, name, qty, customer, until }) =>
+      save([op('hold', { variant_id: variant.id, qty, customer, until }, { label: `Reserve ${qty} ${name} for ${customer}` })]),
+
+    releaseHold: (hold, name) =>
+      save([op('close_hold', { hold_id: hold.id, sold: false }, { label: `${name} is not reserved any more` })]),
+
+    /** The customer paid: the sale and the end of the reservation go together. */
+    sellHold({ hold, variant, name, price, channelId, payment = 'mpesa' }) {
+      const items = [{ variant_id: variant.id, qty: hold.qty, unit_price_cents: price }]
+      const payload = { channel_id: channelId, payment_method: payment, mpesa_ref: null, items }
+      const effects = [{ variant_id: variant.id, change: -hold.qty }]
+      return save([
+        op('sale', payload, { effects, label: `Sold ${hold.qty} ${name} to ${hold.customer}` }),
+        op('close_hold', { hold_id: hold.id, sold: true }, { label: `End of the reservation for ${hold.customer}` }),
+      ])
+    },
+
+    /** Undo that sale, and reserve the piece again. */
+    undoSellHold({ saleId, hold, variant, name }) {
+      const effects = [{ variant_id: variant.id, change: hold.qty }]
+      return save([
+        op('void_sale', { sale_id: saleId, reason: 'Undo' }, { effects, label: `Undo sale of ${name}` }),
+        op('hold', { variant_id: variant.id, qty: hold.qty, customer: hold.customer, until: hold.until }, { label: `Reserve ${name} again` }),
+      ])
+    },
 
     restock({ lines, supplier }) {
       const effects = lines.map(({ variant_id, qty }) => ({ variant_id, change: qty }))

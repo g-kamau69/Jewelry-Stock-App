@@ -20,10 +20,11 @@ export function openDb(shopId) {
     drafts: 'key', // half-finished forms, in case the phone closes the app
     meta: 'key',
   })
+  db.version(2).stores({ holds: 'id' }) // pieces reserved for a customer
   return db
 }
 
-export const SERVER_TABLES = ['categories', 'channels', 'products', 'variants', 'photos']
+export const SERVER_TABLES = ['categories', 'channels', 'products', 'variants', 'photos', 'holds']
 
 export async function getMeta(db, key) {
   return (await db.meta.get(key))?.value

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, Minus, Plus, X } from 'lucide-react'
 import { arrival, back } from '../lib/router.js'
 import { useDragDown } from '../lib/drag.js'
+import { lookOf } from '../lib/colours.js'
 import { useWide } from '../hooks/useWide.js'
 
 /** The item's code on a paper tag, like the one tied to the piece. */
@@ -20,7 +21,8 @@ export function Badge({ kind, children }) {
 
 /** How many are left of one size. */
 export function Left({ variant }) {
-  const { status, on_hand } = variant
+  const { status, on_hand, reserved } = variant
+  if (reserved > 0 && on_hand > 0 && status !== 'check') return <Badge kind={status === 'low' ? 'low' : 'ok'}>{on_hand} left, {reserved} reserved</Badge>
   if (status === 'check') return <Badge kind="check">{on_hand}, check count</Badge>
   if (status === 'sold_out') return <Badge kind="sold_out">Sold out</Badge>
   if (status === 'low') return <Badge kind="low">Low, {on_hand} left</Badge>
@@ -223,4 +225,10 @@ export function Empty({ title, children }) {
       {children}
     </div>
   )
+}
+
+/** A dot in the colour of the piece, when we know that colour. */
+export function Swatch({ colour }) {
+  const look = lookOf(colour)
+  return look && <span className="swatch" style={{ background: look }} aria-hidden />
 }

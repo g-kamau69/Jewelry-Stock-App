@@ -305,12 +305,11 @@ def make_variant(
         )
     )
     code = variant_code(product.code, data, taken)
-    kind = " ".join(filter(None, [data.size, data.colour, data.metal]))
     variant = Variant(
         id=variant_id,
         shop_id=actor.shop_id,
         product_id=product.id,
-        label=data.label or kind or "Standard",
+        label=data.label or variant_label(data),
         code=code,
         is_default=code == product.code,
         # Keeps the sizes in the order they were typed.
@@ -338,13 +337,27 @@ def make_variant(
         )
 
 
+def real_size(data: VariantFields) -> str | None:
+    return data.size if data.size and data.size.lower() != "one size" else None
+
+
+def variant_label(data: VariantFields) -> str:
+    """S Gold. "One size" says nothing next to a colour, so it is left out."""
+    size = real_size(data) if data.colour else data.size
+    return " ".join(filter(None, [size, data.colour, data.metal])) or "Standard"
+
+
 def variant_code(product_code: str, data: VariantFields, taken: set[str]) -> str:
-    """NK-0042-S, then NK-0042-S2 for a second S. No size: just NK-0042."""
-    size = data.size if data.size and data.size.lower() != "one size" else None
-    if size is None and product_code not in taken:
+    """NK-0042-S, NK-0042-S-GOLD or NK-0042-GOLD. No size or colour: NK-0042.
+
+    A second one that would get the same code gets a number: NK-0042-S2.
+    """
+    names = [name for name in (real_size(data), data.colour) if name]
+    if not names and product_code not in taken:
         return product_code
-    name = size or data.colour or data.metal or data.label or "V"
-    ending = re.sub(r"[^A-Z0-9]", "", name.upper())[:8] or "V"
+    names = names or [data.metal or data.label or "V"]
+    endings = [re.sub(r"[^A-Z0-9]", "", name.upper())[:8] for name in names]
+    ending = "-".join(filter(None, endings)) or "V"
     code, number = f"{product_code}-{ending}", 2
     while code in taken:
         code, number = f"{product_code}-{ending}{number}", number + 1

@@ -1,5 +1,6 @@
 // The form parts that Add an item and Edit share.
 import { useMemo } from 'react'
+import { isWatch } from '../lib/importer.js'
 import { readGrams, readMoney } from '../lib/money.js'
 import { useShop } from '../shop.js'
 import { Choice, MoneyField, TextField } from '../components/ui.jsx'
@@ -8,9 +9,10 @@ import { Choice, MoneyField, TextField } from '../components/ui.jsx'
 export function useRecent() {
   const { items } = useShop()
   return useMemo(() => {
-    const found = { colour: new Set(), metal: new Set(), purity: new Set() }
+    const found = { colour: new Set(), metal: new Set(), purity: new Set(), kind: new Set(['Analogue', 'Digital', 'Smart', 'Chain', 'Leather']) }
     for (const item of items.values()) {
       if (item.metal) found.metal.add(item.metal)
+      if (item.kind) found.kind.add(item.kind)
       if (item.purity) found.purity.add(item.purity)
       for (const v of item.variants) {
         if (v.colour) found.colour.add(v.colour)
@@ -30,16 +32,25 @@ export function RecentLists() {
   ))
 }
 
+export const GENDERS = { women: 'Women', men: 'Men', unisex: 'Unisex' }
+
 /** Category, name and price. Weight and purity are only ever typed by hand. */
 export function DetailFields({ value, onChange, errors }) {
   const { categories } = useShop()
   const set = (field) => (text) => onChange({ [field]: text })
   const byWeight = value.price_mode === 'weight'
+  const watch = isWatch(categories.find((c) => c.id === value.category_id))
   return (
     <>
       <Choice label="Category" options={categories.map((c) => [c.id, c.name])} value={value.category_id} onChange={set('category_id')} />
       {errors.category_id && <p className="error">{errors.category_id}</p>}
-      <TextField label="Name" value={value.name} onChange={set('name')} error={errors.name} maxLength={120} placeholder="Gold chain necklace" />
+      <TextField label="Name" value={value.name} onChange={set('name')} error={errors.name} maxLength={120} placeholder={watch ? 'Slim watch' : 'Gold chain necklace'} />
+      {watch && (
+        <>
+          <TextField label="Type (optional)" list="recent-kind" value={value.kind ?? ''} onChange={set('kind')} maxLength={40} placeholder="Digital, chain, leather" />
+          <Choice label="Who it is for" options={Object.entries(GENDERS)} value={value.gender ?? null} onChange={set('gender')} />
+        </>
+      )}
       <Choice label="Priced" options={[['piece', 'By piece'], ['weight', 'By weight']]} value={value.price_mode} onChange={set('price_mode')} />
       <MoneyField
         label={byWeight ? 'Price for one gram' : 'Selling price'}
@@ -59,7 +70,8 @@ export function DetailFields({ value, onChange, errors }) {
   )
 }
 
-export function readDetails(value) {
+export function readDetails(value, categories) {
+  const watch = isWatch(categories.find((c) => c.id === value.category_id))
   const errors = {}
   if (!value.category_id) errors.category_id = 'Pick a category. It sets the letters of the code'
   if (!value.name.trim()) errors.name = 'Give it a name'
@@ -77,6 +89,8 @@ export function readDetails(value) {
       price_mode: value.price_mode,
       price_cents,
       metal: value.metal.trim() || null,
+      kind: (watch && value.kind?.trim()) || null,
+      gender: (watch && value.gender) || null,
       weight_g: byWeight ? weight_g : null,
       purity: byWeight ? value.purity.trim() : null,
     },

@@ -6,7 +6,7 @@ import xlsxwriter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Category, Channel, Product, Sale, SaleItem, StockMove, User, Variant
+from app.models import Category, Channel, Hold, Product, Sale, SaleItem, StockMove, User, Variant
 from app.services.catalog import selling_price
 from app.services.ops import Actor
 from app.services.stock import variants_with_stock
@@ -68,11 +68,11 @@ def export(db: Session, actor: Actor) -> bytes:
     sheet(
         "Products",
         ["Code", "Name", "Category", "Price by", "Price (KSh)", "Metal",
-         "Weight (g)", "Purity", "Status", "Notes"],
+         "Weight (g)", "Purity", "Type", "Gender", "Status", "Notes"],
         (
             [p.code, p.name, categories[p.category_id], p.price_mode,
              shillings(p.price_cents), p.metal,
-             None if p.weight_g is None else float(p.weight_g), p.purity, p.status,
+             None if p.weight_g is None else float(p.weight_g), p.purity, p.kind, p.gender, p.status,
              p.notes]
             for p in products.values()
         ),
@@ -107,6 +107,19 @@ def export(db: Session, actor: Actor) -> bytes:
                 )
                 .where(Sale.shop_id == shop_id)
                 .order_by(Sale.happened_at, Sale.id)
+            )
+        ),
+    )
+    sheet(
+        "Reserved",
+        ["Since", "Item", "Pieces", "Customer", "Until", "By"],
+        (
+            [local(h.happened_at), codes[h.variant_id], h.qty, h.customer,
+             h.until and local(h.until), people[h.user_id]]
+            for h in db.scalars(
+                select(Hold)
+                .where(Hold.shop_id == shop_id, Hold.status == "open")
+                .order_by(Hold.happened_at)
             )
         ),
     )

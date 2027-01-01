@@ -78,9 +78,16 @@ Also:
   from a photo, a restock from an invoice) can fill the same drafts, and she
   confirms them on the same screens.
 
+## Added 2027-01-01
+- Each size in each colour has its own count (lib/colours.js, migration 0004).
+- Watches have a type and gender. Pieces can be reserved (migration 0005, holds).
+- Spreadsheet import: the server only reads the file into rows, the phone shows
+  what will be added and sends normal create_product operations.
+- Sales page: services/reports.py, in Kenyan days, owner only.
+- GitHub builds the Android app on every push that changes frontend/.
+- M-Pesa is the payment already picked on every sale.
+
 ## Not done
-- Nothing is on GitHub. Claude had no access to g-kamau69/Jewelry-Stock-App,
-  so every push was refused. To fix: https://claude.ai/connect-github
 - The app has not been on a real phone yet. It needs an https address first,
   because phones only allow offline use over https.
 - No photo bucket yet, so photo uploads answer 503. The settings are in

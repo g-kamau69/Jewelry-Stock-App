@@ -1,28 +1,34 @@
 """Everything that changes a count, plus alerts, sync and the Excel file."""
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Body, Query, Response
 
 from app.auth import Anyone, Db, Owner
 from app.schemas import (
     AlertsOut,
+    CloseHoldIn,
     CountIn,
     CountLineIn,
     CountLineOut,
     CountSessionOut,
     FinishIn,
+    HoldIn,
+    HoldOut,
     IntakeIn,
     IntakeOut,
     PullOut,
     PushIn,
     PushOut,
+    ReportOut,
     ReturnIn,
     SaleIn,
     SaleOut,
+    SheetOut,
     VoidIn,
 )
-from app.services import export, sales, stock, sync
+from app.services import export, holds, importer, reports, sales, stock, sync
 from app.services.ops import run_op
 
 router = APIRouter()
@@ -46,6 +52,18 @@ def void_sale(sale_id: UUID, data: VoidIn, actor: Anyone, db: Db):
 def return_items(sale_id: UUID, data: ReturnIn, actor: Anyone, db: Db):
     work = lambda: sales.return_items(db, actor, sale_id, data)
     return run_op(db, actor, data.id, "return", work).result
+
+
+@router.post("/holds", response_model=HoldOut, tags=["sales"])
+def add_hold(data: HoldIn, actor: Anyone, db: Db):
+    work = lambda: holds.add_hold(db, actor, data)
+    return run_op(db, actor, data.id, "hold", work).result
+
+
+@router.post("/holds/{hold_id}/close", response_model=HoldOut, tags=["sales"])
+def close_hold(hold_id: UUID, data: CloseHoldIn, actor: Anyone, db: Db):
+    work = lambda: holds.close_hold(db, actor, hold_id, data)
+    return run_op(db, actor, data.id, "close_hold", work).result
 
 
 @router.post("/intakes", response_model=IntakeOut, tags=["stock"])
@@ -95,4 +113,28 @@ def export_excel(actor: Owner, db: Db):
         export.export(db, actor),
         media_type=EXCEL,
         headers={"Content-Disposition": 'attachment; filename="stock.xlsx"'},
+    )
+
+
+@router.get("/reports/sales", tags=["reports"])
+def sales_report(
+    actor: Owner, db: Db, start: date | None = None, end: date | None = None
+) -> ReportOut:
+    return reports.sales_report(db, actor, start, end)
+
+
+@router.post("/import/read", tags=["import"])
+def read_sheet(
+    actor: Owner, data: Annotated[bytes, Body(media_type="application/octet-stream")]
+) -> SheetOut:
+    """Turns a spreadsheet into rows of text. Saves nothing."""
+    return importer.read(data)
+
+
+@router.get("/import/template.xlsx", response_class=Response, tags=["import"])
+def empty_sheet(actor: Owner, db: Db):
+    return Response(
+        importer.template(db, actor),
+        media_type=EXCEL,
+        headers={"Content-Disposition": 'attachment; filename="pieces.xlsx"'},
     )

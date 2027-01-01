@@ -1,48 +1,86 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
-import { search } from '../lib/stock.js'
+import { Search, X } from 'lucide-react'
+import { compareCodes, search } from '../lib/stock.js'
 import { useShop } from '../shop.js'
 import { Thumb } from './Photos.jsx'
-import { Tag } from './ui.jsx'
+import { Swatch, Tag } from './ui.jsx'
+
+const PAGE = 12 // pictures are only fetched for what is on the screen
 
 /**
- * Find an item by code or name and tap a size.
+ * Find a piece by its photo, code or name, and tap a size.
  * Photo search and invoice lines can later offer their matches in this list.
  */
 export function ItemPicker({ onPick, picked, start = '' }) {
-  const { items } = useShop()
+  const { items, categories } = useShop()
   const [text, setText] = useState(start)
+  const [category, setCategory] = useState(null)
+  const [limit, setLimit] = useState(PAGE)
+  const [openId, setOpenId] = useState(null)
   const typed = useDeferredValue(text)
-  const found = useMemo(() => {
-    if (!typed.trim()) return []
-    return search([...items.values()].filter((item) => item.status === 'active'), typed).slice(0, 12)
-  }, [items, typed])
+  const active = useMemo(
+    () => [...items.values()].filter((item) => item.status === 'active').sort((a, b) => compareCodes(a.code, b.code)),
+    [items],
+  )
+  const inCategory = category ? active.filter((item) => item.category_id === category) : active
+  const found = typed.trim() ? search(active, typed).slice(0, 12) : []
+  const open = !typed.trim() && active.find((item) => item.id === openId)
+
+  const tap = (item) => {
+    if (item.variants.length === 1) onPick(item, item.variants[0])
+    else setOpenId(item.id)
+  }
 
   return (
     <div className="picker">
       <SearchBox value={text} onChange={setText} />
-      {found.map((item) => (
-        <div className="picker-row" key={item.id}>
-          <Thumb photo={item.photos[0]} code={item.code} />
-          <div>
-            <Tag code={item.code} /> <span className="name">{item.name}</span>
-            <div className="chips">
-              {item.variants.map((variant) => (
-                <button
-                  type="button"
-                  className="chip"
-                  key={variant.id}
-                  aria-pressed={picked.has(variant.id)}
-                  onClick={() => onPick(item, variant)}
-                >
-                  {variant.label} <small>{variant.on_hand} left</small>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      ))}
+      {found.map((item) => <PickerRow key={item.id} item={item} onPick={onPick} picked={picked} />)}
       {typed.trim() && !found.length && <p className="hint">No item matches “{typed.trim()}”.</p>}
+      {open && (
+        <div className="picker-open">
+          <PickerRow item={open} onPick={onPick} picked={picked} />
+          <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpenId(null)}><X size={20} aria-hidden /></button>
+        </div>
+      )}
+      {!typed.trim() && active.length > 0 && (
+        <>
+          <div className="chips chips-scroll" role="group" aria-label="Category">
+            <button type="button" className="chip" aria-pressed={!category} onClick={() => setCategory(null)}>All</button>
+            {categories.filter((c) => active.some((item) => item.category_id === c.id)).map((c) => (
+              <button type="button" key={c.id} className="chip" aria-pressed={category === c.id} onClick={() => { setCategory(c.id); setLimit(PAGE) }}>{c.name}</button>
+            ))}
+          </div>
+          <ul className="picker-photos">
+            {inCategory.slice(0, limit).map((item) => (
+              <li key={item.id}>
+                <button type="button" aria-label={`${item.name}, ${item.code ?? 'new'}`} aria-pressed={item.variants.some((v) => picked.has(v.id))} onClick={() => tap(item)}>
+                  <Thumb photo={item.photos[0]} code={item.code} />
+                  <small>{item.name}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {inCategory.length > limit && <button type="button" className="button button-quiet" onClick={() => setLimit(limit + PAGE)}>Show more</button>}
+        </>
+      )}
+    </div>
+  )
+}
+
+function PickerRow({ item, onPick, picked }) {
+  return (
+    <div className="picker-row">
+      <Thumb photo={item.photos[0]} code={item.code} />
+      <div>
+        <Tag code={item.code} /> <span className="name">{item.name}</span>
+        <div className="chips">
+          {item.variants.map((variant) => (
+            <button type="button" className="chip" key={variant.id} aria-pressed={picked.has(variant.id)} onClick={() => onPick(item, variant)}>
+              <Swatch colour={variant.colour} />{variant.label} <small>{variant.on_hand} left</small>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

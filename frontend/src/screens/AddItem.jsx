@@ -3,21 +3,19 @@ import { Plus, Star, X } from 'lucide-react'
 import { settings } from '../lib/local.js'
 import { readMoney, readGrams } from '../lib/money.js'
 import { go } from '../lib/router.js'
-import { newId } from '../lib/actions.js'
+import { addColour, addSize, COLOURS, isFirstOfSize, removeColour, renameSize } from '../lib/colours.js'
 import { useDraft } from '../hooks/useDraft.js'
 import { useShop } from '../shop.js'
 import { PhotoButtons } from '../components/Photos.jsx'
-import { MoneyField, NumberField, Page, SureButton, Tag, TextField } from '../components/ui.jsx'
-import { DetailFields, readDetails, RecentLists } from './itemFields.jsx'
+import { MoneyField, NumberField, Page, SureButton, Swatch, Tag, TextField } from '../components/ui.jsx'
+import { DetailFields, readDetails, RecentLists, useRecent } from './itemFields.jsx'
 import { useBlobUrls } from '../hooks/useBlobUrls.js'
 
-const EMPTY = { category_id: null, name: '', price_mode: 'piece', price: '', metal: '', weight_g: '', purity: '', sizes: [] }
+const EMPTY = { category_id: null, name: '', price_mode: 'piece', price: '', metal: '', kind: '', gender: null, weight_g: '', purity: '', colours: [], sizes: [] }
 const MAX = 6
 
-const newSize = (size) => ({ id: newId(), size, count: '', price: '', cost: '', colour: '', low: '', grams: '' })
-
 export default function AddItem({ savedId }) {
-  const { db, actions, isOwner } = useShop()
+  const { db, actions, isOwner, categories } = useShop()
   const [draft, setDraft, ready] = useDraft(db, 'add', EMPTY)
   const [photos, setPhotos, photosReady] = useDraft(db, 'add-photos', [])
   const [errors, setErrors] = useState({})
@@ -29,15 +27,26 @@ export default function AddItem({ savedId }) {
   const change = (fields) => setDraft((old) => ({ ...old, ...fields }))
   const changeSize = (id, fields) =>
     setDraft((old) => ({ ...old, sizes: old.sizes.map((s) => (s.id === id ? { ...s, ...fields } : s)) }))
-  const addSize = (size) =>
+  // A draft from before colours has no list of them.
+  const pickSize = (size) =>
+    setDraft((old) => ({ ...old, sizes: addSize(old.sizes, old.colours ?? [], size) }))
+  const pickColour = (colour) =>
     setDraft((old) => {
-      // One size and S, M, L do not go together.
-      const keep = old.sizes.filter((s) => (s.size === 'One size') === (size === 'One size'))
-      return { ...old, sizes: [...keep, newSize(size)] }
+      const colours = old.colours ?? []
+      return colours.includes(colour)
+        ? { ...old, colours: colours.filter((c) => c !== colour), sizes: removeColour(old.sizes, colours, colour) }
+        : { ...old, colours: [...colours, colour], sizes: addColour(old.sizes, colours, colour) }
+    })
+  const removeSize = (size) =>
+    setDraft((old) => {
+      const sizes = old.sizes.filter((s) => s.id !== size.id)
+      // With its last box gone, a colour is not picked any more.
+      const gone = sizes.length > 0 && !sizes.some((s) => s.colour === size.colour)
+      return { ...old, sizes, colours: (old.colours ?? []).filter((c) => !gone || c !== size.colour) }
     })
 
   const save = async () => {
-    const { errors: wrong, fields } = readDetails(draft)
+    const { errors: wrong, fields } = readDetails(draft, categories)
     if (!draft.sizes.length) wrong.sizes = 'Pick a size, or One size'
     const variants = draft.sizes.map((s) => {
       const line = {
@@ -67,7 +76,7 @@ export default function AddItem({ savedId }) {
     setBusy(false)
   }
 
-  const started = draft !== EMPTY && (draft.name || draft.sizes.length || photos.length)
+  const started = draft !== EMPTY && (draft.name || draft.sizes.length > 0 || photos.length > 0)
   return (
     <Page title="Add an item">
       <RecentLists />
@@ -78,24 +87,27 @@ export default function AddItem({ savedId }) {
         <span className="label">Sizes</span>
         <div className="chips">
           {['S', 'M', 'L', 'One size'].map((size) => (
-            <button type="button" className="chip" key={size} onClick={() => addSize(size)}>
+            <button type="button" className="chip" key={size} onClick={() => pickSize(size)}>
               <Plus size={16} aria-hidden /> {size}
             </button>
           ))}
-          <button type="button" className="chip" onClick={() => addSize('')}>
+          <button type="button" className="chip" onClick={() => pickSize('')}>
             <Plus size={16} aria-hidden /> Other
           </button>
         </div>
         {errors.sizes && <p className="error">{errors.sizes}</p>}
       </div>
+      <ColourPicker picked={draft.colours ?? []} onPick={pickColour} />
       {draft.sizes.map((size) => (
         <SizeBox
           key={size.id}
           size={size}
+          first={isFirstOfSize(draft.sizes, size)}
+          onRename={(name) => setDraft((old) => ({ ...old, sizes: renameSize(old.sizes, size, name) }))}
           byWeight={draft.price_mode === 'weight'}
           error={errors[size.id]}
           onChange={(fields) => changeSize(size.id, fields)}
-          onRemove={() => change({ sizes: draft.sizes.filter((s) => s.id !== size.id) })}
+          onRemove={() => removeSize(size)}
         />
       ))}
 
@@ -148,20 +160,62 @@ function DraftPhotos({ photos, onChange }) {
   )
 }
 
-function SizeBox({ size, byWeight, error, onChange, onRemove }) {
+function ColourPicker({ picked, onPick }) {
+  const recent = useRecent().colour
+  const [typing, setTyping] = useState(false)
+  const [text, setText] = useState('')
+  const has = (list, colour) => list.some((c) => c.toLowerCase() === colour.toLowerCase())
+  const shown = Object.keys(COLOURS)
+  for (const colour of [...recent, ...picked]) if (!has(shown, colour)) shown.push(colour)
+  const add = () => {
+    const colour = text.trim()
+    if (!colour) return
+    const known = shown.find((c) => c.toLowerCase() === colour.toLowerCase()) ?? colour
+    if (!has(picked, known)) onPick(known)
+    setText('')
+    setTyping(false)
+  }
+  return (
+    <div className="field">
+      <span className="label">Colours (optional)</span>
+      <div className="chips">
+        {shown.map((colour) => (
+          <button type="button" className="chip" key={colour} aria-pressed={picked.includes(colour)} onClick={() => onPick(colour)}>
+            <Swatch colour={colour} /> {colour}
+          </button>
+        ))}
+        {!typing && (
+          <button type="button" className="chip" onClick={() => setTyping(true)}>
+            <Plus size={16} aria-hidden /> Other colour
+          </button>
+        )}
+      </div>
+      {typing && (
+        <form className="add-row" onSubmit={(event) => { event.preventDefault(); add() }}>
+          <TextField label="Colour name" value={text} onChange={setText} maxLength={40} autoFocus />
+          <button className="button button-quiet">Add</button>
+        </form>
+      )}
+      <p className="hint">{picked.length > 1 ? 'Each colour below has its own count.' : 'Pick every colour this piece comes in. Each one is counted apart.'}</p>
+    </div>
+  )
+}
+
+function SizeBox({ size, first, byWeight, error, onChange, onRename, onRemove }) {
   const { isOwner } = useShop()
   const lowLevel = settings.use().lowLevel
-  const [more, setMore] = useState(Boolean(size.colour || size.low))
+  const [more, setMore] = useState(Boolean(size.low))
   const custom = !['S', 'M', 'L', 'One size'].includes(size.size)
   const [typing] = useState(custom)
   const set = (field) => (text) => onChange({ [field]: text })
+  const name = typing ? size.size.trim() || 'Other size' : size.size === 'One size' ? (size.colour ? '' : 'One size') : `Size ${size.size}`
   return (
     <fieldset className="size-box">
-      <legend>{typing ? 'Other size' : size.size === 'One size' ? 'One size' : `Size ${size.size}`}</legend>
+      <legend><Swatch colour={size.colour} />{[name, size.colour].filter(Boolean).join(', ')}</legend>
       <button type="button" className="icon-button" aria-label="Remove this size" onClick={onRemove}>
         <X size={20} aria-hidden />
       </button>
-      {typing && <TextField label="Size name" placeholder="18 inch" value={size.size} onChange={set('size')} maxLength={40} />}
+      {typing && first && <TextField label="Size name" placeholder="18 inch" value={size.size} onChange={onRename} maxLength={40} />}
       <div className="pair">
         <NumberField label="How many now" placeholder="0" value={size.count} onChange={set('count')} />
         <MoneyField label="Selling price" placeholder={byWeight ? 'From weight' : 'Same as above'} value={size.price} onChange={set('price')} />
@@ -171,12 +225,9 @@ function SizeBox({ size, byWeight, error, onChange, onRemove }) {
         {byWeight && <TextField label="Grams, if different" inputMode="decimal" value={size.grams} onChange={set('grams')} />}
       </div>
       {more ? (
-        <div className="pair">
-          <TextField label="Colour" list="recent-colour" value={size.colour} onChange={set('colour')} maxLength={40} />
-          <NumberField label="Show Low at" placeholder={String(lowLevel)} value={size.low} onChange={set('low')} />
-        </div>
+        <NumberField label="Show Low at" placeholder={String(lowLevel)} value={size.low} onChange={set('low')} />
       ) : (
-        <button type="button" className="text-button" onClick={() => setMore(true)}>Add colour or low level</button>
+        <button type="button" className="text-button" onClick={() => setMore(true)}>Set when it shows Low</button>
       )}
       {!isOwner && size.cost && <p className="hint">Only the owner will see the buying price.</p>}
       {error && <p className="error">{error}</p>}

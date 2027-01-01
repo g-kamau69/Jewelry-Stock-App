@@ -1,5 +1,5 @@
 """The shape of the data that comes in and goes out."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -151,6 +151,9 @@ class VariantEdit(BaseModel):
     weight_g_override: Grams | None = None
 
 
+Gender = Literal["women", "men", "unisex"]
+
+
 class ProductIn(Action):
     category_id: UUID
     name: Name
@@ -159,6 +162,8 @@ class ProductIn(Action):
     metal: Short | None = None
     weight_g: Grams | None = None
     purity: Short | None = None
+    kind: Short | None = None  # what type of watch
+    gender: Gender | None = None
     notes: Note | None = None
     # With no variants, the product gets one called "Standard".
     variants: list[VariantIn] = Field(default=[], max_length=50)
@@ -172,6 +177,8 @@ class ProductEdit(BaseModel):
     metal: Short | None = None
     weight_g: Grams | None = None
     purity: Short | None = None
+    kind: Short | None = None  # what type of watch
+    gender: Gender | None = None
     notes: Note | None = None
     status: Literal["active", "archived"] = None
 
@@ -223,6 +230,8 @@ class ProductRow(Out):
     metal: str | None
     weight_g: Decimal | None
     purity: str | None
+    kind: str | None
+    gender: str | None
     status: str
     notes: str | None
 
@@ -298,7 +307,7 @@ class SaleItemIn(BaseModel):
 
 class SaleIn(Action):
     channel_id: UUID | None = None  # left out: the first one in the list
-    payment_method: Literal["cash", "mpesa", "other"] = "cash"
+    payment_method: Literal["cash", "mpesa", "other"] = "mpesa"
     mpesa_ref: Short | None = None
     items: list[SaleItemIn] = Field(min_length=1, max_length=100)
 
@@ -334,6 +343,30 @@ class SaleOut(Out):
     void_reason: str | None
     items: list[SaleItemOut]
     counts: list[CountOut]
+
+
+# ---- Reservations -----------------------------------------------------------
+
+
+class HoldIn(Action):
+    variant_id: UUID
+    qty: Qty = 1
+    customer: Name
+    until: AwareDatetime | None = None
+
+
+class CloseHoldIn(Action):
+    sold: bool = False
+
+
+class HoldOut(Out):
+    id: UUID
+    variant_id: UUID
+    qty: int
+    customer: str
+    until: datetime | None
+    status: str
+    happened_at: datetime
 
 
 # ---- Restocks and counts ----------------------------------------------------
@@ -414,6 +447,55 @@ class AlertsOut(BaseModel):
     check: list[AlertLine]
 
 
+# ---- The sales page and the spreadsheet -------------------------------------
+
+
+class DayOut(BaseModel):
+    day: date
+    total_cents: int
+    pieces: int
+    profit_cents: int
+
+
+class BestSeller(BaseModel):
+    product_id: UUID
+    pieces: int
+    total_cents: int
+
+
+class NamedTotal(BaseModel):
+    name: str
+    pieces: int
+    total_cents: int
+
+
+class StockValue(BaseModel):
+    pieces: int
+    cost_cents: int  # what was paid for it
+    price_cents: int  # what it would sell for
+    without_cost: int
+    without_price: int
+
+
+class ReportOut(BaseModel):
+    start: date
+    end: date
+    total_cents: int
+    pieces: int
+    profit_cents: int
+    pieces_without_cost: int  # not in the profit
+    days: list[DayOut]
+    best: list[BestSeller]
+    channels: list[NamedTotal]
+    payments: list[NamedTotal]
+    stock: StockValue
+
+
+class SheetOut(BaseModel):
+    headings: list[str]
+    rows: list[list[str]]
+
+
 # ---- Sync -------------------------------------------------------------------
 
 
@@ -451,3 +533,4 @@ class PullOut(BaseModel):
     products: list[ProductRow]
     variants: list[VariantOut]
     photos: list[PhotoOut]
+    holds: list[HoldOut]
