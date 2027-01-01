@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createOnce } from '../lib/once.js'
 import { go } from '../lib/router.js'
 import { compareCodes } from '../lib/stock.js'
 import { useDraft } from '../hooks/useDraft.js'
@@ -71,6 +72,7 @@ function Walk({ count, setCount, onEnd }) {
   // The number on the screen when she said "Different". A sale that syncs in
   // while she types must not change what she is comparing with.
   const [different, setDifferent] = useState(null)
+  const [once] = useState(() => createOnce())
 
   const found = new Map()
   for (const item of items.values()) for (const variant of item.variants) found.set(variant.id, { item, variant })
@@ -112,18 +114,18 @@ function Walk({ count, setCount, onEnd }) {
           <p className="app-says">The app says <strong>{different ?? here.variant.on_hand}</strong></p>
           {different === null ? (
             <div className="pair">
-              <button className="button" disabled={here.variant.on_hand < 0} onClick={() => save(here.variant.on_hand, here.variant.on_hand, null)}>Matches</button>
+              <button className="button" disabled={here.variant.on_hand < 0} onClick={() => once(() => save(here.variant.on_hand, here.variant.on_hand, null))}>Matches</button>
               <button className="button button-quiet" onClick={() => setDifferent(here.variant.on_hand)}>Different</button>
             </div>
           ) : (
-            <DifferentForm expected={different} button="Save and go on" onSave={(counted, reason) => save(different, counted, reason)} />
+            <DifferentForm expected={different} button="Save and go on" onSave={(counted, reason) => once(() => save(different, counted, reason))} />
           )}
         </div>
       ) : (
         <p>This item is no longer in the list.</p>
       )}
       <div className="pair">
-        <button className="button button-quiet" onClick={() => next()}>Skip</button>
+        <button className="button button-quiet" onClick={() => once(() => next())}>Skip</button>
         <SureButton sure="Yes, end here" onSure={() => end(count)}>End the count</SureButton>
       </div>
     </Page>

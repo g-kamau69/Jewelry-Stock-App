@@ -178,9 +178,23 @@ describe('sync', () => {
     expect(await db.problems.count()).toBe(0)
   })
 
-  it('a change that breaks the server does not hold up the others', async () => {
+  it('sends a sale again after one server error', async () => {
+    const id = await sell()
+    server.crash.add(id)
+    expect(await sync.run()).toBe(false)
+    expect(await count()).toBe(4)
+    expect(await db.problems.count()).toBe(0)
+    server.crash.clear()
+    expect(await sync.run()).toBe(true)
+    expect(server.counts.v1).toBe(4)
+    expect(await db.outbox.count()).toBe(0)
+  })
+
+  it('a change that always breaks the server does not hold up the others for ever', async () => {
     server.crash.add(await sell())
     await sell()
+    for (let i = 0; i < 3; i++) expect(await sync.run()).toBe(false)
+    expect(await db.problems.count()).toBe(0)
     expect(await sync.run()).toBe(true)
     expect(server.counts.v1).toBe(4)
     expect(await db.problems.count()).toBe(1)
@@ -283,6 +297,13 @@ describe('what she sees', () => {
     await act.fixCount({ categoryId: 'c', variant: { id: 'v1' }, name: 'x', expected: -1, counted: 2, reason: 'Found extra' })
     item = (await look()).get('p1')
     expect(badge(item)).toEqual({ kind: 'ok', text: '2 left' })
+  })
+
+  it('says how many sizes are low next to the whole count', () => {
+    const item = (...status) => ({ total: 6, variants: status.map((s) => ({ status: s })) })
+    expect(badge(item('low')).text).toBe('Low, 6 left')
+    expect(badge(item('ok', 'low')).text).toBe('6 left, 1 low')
+    expect(badge(item('ok', 'ok')).text).toBe('6 left')
   })
 
   it('finds by part of the code or name', async () => {
