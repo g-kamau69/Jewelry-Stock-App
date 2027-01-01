@@ -57,3 +57,11 @@ def view_link(key: str) -> str | None:
         Params={"Bucket": os.environ["S3_BUCKET"], "Key": key},
         ExpiresIn=VIEW_SECONDS,
     )
+
+
+def read(key: str) -> bytes:
+    """One photo from the bucket. Only the worker needs this."""
+    if not is_ready():
+        raise Problem(503, "Photo storage is not set up yet")
+    answer = client().get_object(Bucket=os.environ["S3_BUCKET"], Key=key)
+    return answer["Body"].read()

@@ -1,0 +1,11 @@
+# Builds the worker that runs the photo model. It is apart from the API,
+# which stays small this way.
+FROM python:3.13-slim
+WORKDIR /srv
+COPY requirements.txt requirements-ai.txt ./
+RUN pip install --no-cache-dir -r requirements-ai.txt
+COPY . .
+RUN mkdir /models && chown nobody /models
+ENV AI_MODEL_DIR=/models
+USER nobody
+CMD ["python", "-m", "app.worker"]

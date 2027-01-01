@@ -1,5 +1,5 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { CloudUpload, LayoutGrid, List } from 'lucide-react'
+import { Camera, CloudUpload, LayoutGrid, List } from 'lucide-react'
 import { useWide } from '../hooks/useWide.js'
 import { settings } from '../lib/local.js'
 import { money } from '../lib/money.js'
@@ -67,7 +67,14 @@ export default function Items() {
             </button>
           )}
         </div>
-        <SearchBox value={text} onChange={setText} />
+        <div className="search-row">
+          <SearchBox value={text} onChange={setText} />
+          {shop.photoSearch && (
+            <button className="icon-button search-photo" aria-label="Find by photo" title="Find by photo" onClick={() => go('/find')}>
+              <Camera size={22} aria-hidden />
+            </button>
+          )}
+        </div>
         {wide && (
           <div className="view-switch" role="group" aria-label="Show as">
             <button aria-pressed={asList} aria-label="List" title="List" onClick={() => settings.set({ view: 'list' })}><List size={20} aria-hidden /></button>

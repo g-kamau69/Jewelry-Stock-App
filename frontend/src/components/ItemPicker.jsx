@@ -1,7 +1,9 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { Camera, Search, X } from 'lucide-react'
+import { createFinder } from '../lib/find.js'
 import { compareCodes, search } from '../lib/stock.js'
 import { useShop } from '../shop.js'
+import { PhotoFinder } from './PhotoFinder.jsx'
 import { Thumb } from './Photos.jsx'
 import { Swatch, Tag } from './ui.jsx'
 
@@ -9,10 +11,12 @@ const PAGE = 12 // pictures are only fetched for what is on the screen
 
 /**
  * Find a piece by its photo, code or name, and tap a size.
- * Photo search and invoice lines can later offer their matches in this list.
+ * Invoice lines can later offer their matches in this list.
  */
 export function ItemPicker({ onPick, picked, start = '' }) {
-  const { items, categories } = useShop()
+  const { items, categories, call, photoSearch } = useShop()
+  const [finder] = useState(() => createFinder(call))
+  const [byPhoto, setByPhoto] = useState(false)
   const [text, setText] = useState(start)
   const [category, setCategory] = useState(null)
   const [limit, setLimit] = useState(PAGE)
@@ -33,7 +37,29 @@ export function ItemPicker({ onPick, picked, start = '' }) {
 
   return (
     <div className="picker">
-      <SearchBox value={text} onChange={setText} />
+      <div className="search-row">
+        <SearchBox value={text} onChange={setText} />
+        {photoSearch && (
+          <button type="button" className="icon-button search-photo" aria-label="Find by photo" title="Find by photo" aria-pressed={byPhoto} onClick={() => { finder.clear(); setByPhoto(!byPhoto) }}>
+            <Camera size={22} aria-hidden />
+          </button>
+        )}
+      </div>
+      {byPhoto && (
+        <PhotoFinder finder={finder}>
+          {(item) => (
+            <PickerRow
+              item={item}
+              picked={picked}
+              onPick={(piece, variant) => {
+                finder.pick(piece.id)
+                finder.clear() // ready for the next piece
+                onPick(piece, variant)
+              }}
+            />
+          )}
+        </PhotoFinder>
+      )}
       {found.map((item) => <PickerRow key={item.id} item={item} onPick={onPick} picked={picked} />)}
       {typed.trim() && !found.length && <p className="hint">No item matches “{typed.trim()}”.</p>}
       {open && (

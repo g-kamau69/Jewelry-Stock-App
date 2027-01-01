@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.errors import Problem
-from app.routers import catalog, people, stock
+from app.routers import catalog, people, photo_search, stock
 from app.website import Website
 
 app = FastAPI(title="Jewelry stock")
@@ -21,7 +21,7 @@ app.add_middleware(
     max_age=86400,
 )
 
-for part in (people, catalog, stock):
+for part in (people, catalog, stock, photo_search):
     app.include_router(part.router, prefix="/api/v1")
 
 
