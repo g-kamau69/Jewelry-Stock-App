@@ -41,8 +41,13 @@ def claim(db: Session) -> Job | None:
     job = db.scalars(
         select(Job)
         .where(OPEN, Job.run_after <= func.now())
-        # Someone is waiting for a search. Saved photos can take their turn.
-        .order_by((Job.kind == "find_by_photo").desc(), Job.run_after)
+        # A customer may be waiting for a search, and someone adding pieces for
+        # the words. Saved photos can take their turn.
+        .order_by(
+            (Job.kind == "find_by_photo").desc(),
+            (Job.kind == "describe_photo").desc(),
+            Job.run_after,
+        )
         .limit(1)
         .with_for_update(skip_locked=True)
     ).first()

@@ -9,20 +9,27 @@ const PATIENCE = 30_000
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
-/** Gives { id, matches }, the closest first. Throws words for her to read. */
-export async function findByPhoto(api, photo, { gone = () => false, wait = pause } = {}) {
+/** Send a photo, and ask until there is an answer. `calls` has start and get.
+ *  The answer is still "waiting" when nobody answered in time. */
+export async function askAboutPhoto(calls, photo, { gone = () => false, wait = pause } = {}) {
   const id = crypto.randomUUID()
+  let answer = await calls.start(id, photo)
+  for (let waited = 0, turn = 0; answer.status === 'waiting' && !gone() && waited <= PATIENCE; turn += 1) {
+    const ms = PAUSES[Math.min(turn, PAUSES.length - 1)]
+    await wait(ms)
+    waited += ms
+    answer = await calls.get(id)
+  }
+  return { ...answer, id }
+}
+
+/** Gives { id, matches }, the closest first. Throws words for her to read. */
+export async function findByPhoto(api, photo, options) {
   try {
-    let answer = await api.searches.start(id, photo)
-    for (let waited = 0, turn = 0; answer.status === 'waiting' && !gone(); turn += 1) {
-      if (waited > PATIENCE) throw new Error('This is taking too long. Try again, or search by code or name')
-      const ms = PAUSES[Math.min(turn, PAUSES.length - 1)]
-      await wait(ms)
-      waited += ms
-      answer = await api.searches.get(id)
-    }
+    const answer = await askAboutPhoto(api.searches, photo, options)
+    if (answer.status === 'waiting' && !options?.gone?.()) throw new Error('This is taking too long. Try again, or search by code or name')
     if (answer.status === 'failed') throw new Error('This photo could not be used. Take another one')
-    return { id, matches: answer.matches }
+    return { id: answer.id, matches: answer.matches }
   } catch (error) {
     if (isNetwork(error)) throw new Error('Finding by photo needs the internet. Search by code or name for now', { cause: error })
     throw error

@@ -30,8 +30,8 @@ export function Thumb({ photo, code, alt = '' }) {
 }
 
 /** Take or pick photos. They come out already made small. Find by photo needs
- *  a `single` one. */
-export function PhotoButtons({ room, single, onPhotos }) {
+ *  a `single` one. `full` is said when there are more than fit. */
+export function PhotoButtons({ room, single, full, onPhotos }) {
   const [busy, setBusy] = useState(false)
 
   const read = async (event) => {
@@ -41,7 +41,7 @@ export function PhotoButtons({ room, single, onPhotos }) {
     setBusy(true)
     const { photos, failed } = await shrinkAll(files.slice(0, room))
     setBusy(false)
-    if (files.length > room) say(`An item can have ${MOST_PHOTOS} photos. The extra ones were left out.`)
+    if (files.length > room) say(full ?? `An item can have ${MOST_PHOTOS} photos. The extra ones were left out.`)
     else if (failed) say(failed === 1 ? '1 photo could not be read' : `${failed} photos could not be read`)
     if (photos.length) onPhotos(photos)
   }

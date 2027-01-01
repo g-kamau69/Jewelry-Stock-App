@@ -6,6 +6,7 @@ Searching: the phone sends a small photo, the model makes its numbers (job
 alike. It only suggests. The person picks the piece, and then the size.
 """
 import time
+from collections.abc import Callable
 from datetime import timedelta
 from uuid import UUID
 
@@ -37,9 +38,15 @@ def photo_saved(db: Session, photo: Photo) -> None:
 
 
 def start(db: Session, actor: Actor, search_id: UUID, photo: bytes) -> SearchOut:
-    """Safe to send again: the same id is the same search."""
+    return SearchOut.model_validate(ask(db, actor, KIND, search_id, photo))
+
+
+def ask(
+    db: Session, actor: Actor, kind: str, search_id: UUID, photo: bytes
+) -> Suggestion:
+    """Safe to send again: the same id is the same question."""
     if not ai.is_on():
-        raise Problem(503, "Finding by photo is not turned on")
+        raise Problem(503, "Photo AI is not turned on")
     if len(photo) > MAX_BYTES:
         raise Problem(413, "This photo is too big")
     if not photo.startswith(b"\xff\xd8"):
@@ -48,22 +55,24 @@ def start(db: Session, actor: Actor, search_id: UUID, photo: bytes) -> SearchOut
     if search is None:
         search = Suggestion(
             id=search_id, shop_id=actor.shop_id, user_id=actor.user_id,
-            kind=KIND, photo=photo,
+            kind=kind, photo=photo,
         )
         db.add(search)
         db.flush()
-        jobs.add(db, actor.shop_id, KIND, [search.id])
-    elif search.shop_id != actor.shop_id:
+        jobs.add(db, actor.shop_id, kind, [search.id])
+    elif search.shop_id != actor.shop_id or search.kind != kind:
         raise Problem(409, "This id is already used")
-    return SearchOut.model_validate(search)
+    return search
 
 
-def find_search(db: Session, shop_id: UUID, search_id: UUID) -> Suggestion:
+def find_search(
+    db: Session, shop_id: UUID, search_id: UUID, kind: str = KIND
+) -> Suggestion:
     search = db.scalars(
         select(Suggestion).where(
             Suggestion.shop_id == shop_id,
             Suggestion.id == search_id,
-            Suggestion.kind == KIND,
+            Suggestion.kind == kind,
         )
     ).first()
     if search is None:
@@ -136,7 +145,20 @@ def index_photo(db: Session, model: ai.Embedder, job: Job) -> None:
 
 
 def find_by_photo(db: Session, model: ai.Embedder, job: Job) -> None:
-    search = find_search(db, job.shop_id, job.ref_id)
+    answer_photo(
+        db, model, job,
+        lambda numbers: nearest(db, job.shop_id, model.name, numbers),
+    )
+
+
+def answer_photo(
+    db: Session,
+    model: ai.Embedder,
+    job: Job,
+    look: Callable[[list[float]], list[dict]],
+) -> None:
+    """Read a photo someone is waiting for, save the answer, drop the photo."""
+    search = find_search(db, job.shop_id, job.ref_id, job.kind)
     if search.status != "waiting" or search.photo is None:
         return
     if now() - search.created_at > TOO_LATE:
@@ -145,7 +167,7 @@ def find_by_photo(db: Session, model: ai.Embedder, job: Job) -> None:
     db.commit()
     started = time.perf_counter()
     numbers = model.embed(photo)
-    search.said = nearest(db, job.shop_id, model.name, numbers)
+    search.said = look(numbers)
     search.took_ms = round((time.perf_counter() - started) * 1000)
     search.model = model.name
     search.status = "ready"
@@ -154,8 +176,8 @@ def find_by_photo(db: Session, model: ai.Embedder, job: Job) -> None:
 
 def give_up(db: Session, job: Job) -> None:
     """Tell the phone, and do not keep the photo."""
-    if job.kind == KIND:
-        search = find_search(db, job.shop_id, job.ref_id)
+    if job.kind != INDEX:
+        search = find_search(db, job.shop_id, job.ref_id, job.kind)
         if search.status == "waiting":
             search.status, search.photo = "failed", None
             db.commit()

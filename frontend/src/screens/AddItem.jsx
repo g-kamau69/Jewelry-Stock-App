@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Star, X } from 'lucide-react'
+import { Images, Plus, Star, X } from 'lucide-react'
 import { settings } from '../lib/local.js'
 import { readMoney, readGrams } from '../lib/money.js'
 import { MOST_PHOTOS } from '../lib/photos.js'
@@ -88,6 +88,11 @@ export default function AddItem({ savedId }) {
   const started = draft !== EMPTY && (draft.name || draft.sizes.length > 0 || photos.length > 0)
   return (
     <Page title="Add an item">
+      {!started && (
+        <button type="button" className="button button-quiet button-wide" onClick={() => go('/capture')}>
+          <Images size={20} aria-hidden /> Add many pieces from photos
+        </button>
+      )}
       <RecentLists />
       <DraftPhotos photos={photos} onChange={setPhotos} />
       <DetailFields value={draft} onChange={change} errors={errors} />

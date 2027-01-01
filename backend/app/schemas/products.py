@@ -72,6 +72,8 @@ class ProductIn(Action):
     notes: Note | None = None
     # With no variants, the product gets one called "Standard".
     variants: list[VariantIn] = Field(default=[], max_length=50)
+    # The photo suggestion this piece was filled in from, if there was one.
+    photo_details_id: UUID | None = None
 
 
 class ProductEdit(BaseModel):

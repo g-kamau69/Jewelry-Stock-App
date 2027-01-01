@@ -125,8 +125,9 @@ export default function Items() {
         </Empty>
       ) : (
         <Empty title="Add your first piece">
-          <p>Take its photo, then type the price and how many you have.</p>
-          <button className="button" onClick={() => go('/add')}>Add an item</button>
+          <p>Take a photo of each one, then type the prices and how many you have.</p>
+          <button className="button" onClick={() => go('/capture')}>Start with photos</button>
+          <button className="button button-quiet" onClick={() => go('/add')}>Type one item</button>
         </Empty>
       )}
     </section>

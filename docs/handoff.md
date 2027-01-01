@@ -118,6 +118,20 @@ The rules are in rules.md and the full design is in phase1-design.md. Also:
 - Tables (migration 0006): jobs, photo_embeddings, ai_suggestions. A new photo
   gets its numbers in the background. Photos from before are added when the
   worker starts.
+- Add from photos: each new photo becomes one piece in a list. The model
+  suggests category, style, design, colour and how the metal looks, and the
+  phone makes a name from them. She checks the list, types prices and saves.
+  It works without AI and offline too, then she fills in everything.
+- The suggestions come from the same numbers as the search. app/ai/words.py
+  has the words it may say, and how sure it must be. After a change there, run
+  python -m app.ai.make_words. Karat, weight and plating are left out on
+  purpose, because a photo can not show them.
+- Measured on 1,764 shop photos of Amazon Berkeley Objects, with the product
+  titles as the truth: category right 97.5%, metal look 90%, style 84% (wrong
+  1.4%, the rest left empty). On 253 copies made to look like phone photos:
+  96%, 83% and 76%. Real phone photos still have to be tried.
+- A saved piece is linked to its suggestion (ai_suggestions.product_id), so we
+  can compare what the model said with what she kept.
 - The database needs the pgvector extension, so docker-compose.yml uses the
   pgvector image of the same PostgreSQL 17. The data stays.
 - The worker needs about 450 MB of memory, too much for the small Render

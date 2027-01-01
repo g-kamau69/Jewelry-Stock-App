@@ -11,7 +11,7 @@ from sqlalchemy import exc
 from app.errors import Problem
 from app.headers import SafeHeaders
 from app.limits import SizeLimit
-from app.routers import catalog, people, photo_search, shop, stock
+from app.routers import catalog, people, photo_details, photo_search, shop, stock
 from app.website import Website
 
 log = logging.getLogger("api")
@@ -32,7 +32,7 @@ app.add_middleware(
 )
 app.add_middleware(SafeHeaders)  # added last, so it covers the answers of the others
 
-for part in (people, catalog, stock, photo_search, shop):
+for part in (people, catalog, stock, photo_search, photo_details, shop):
     app.include_router(part.router, prefix="/api/v1")
 
 

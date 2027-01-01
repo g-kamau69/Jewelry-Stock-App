@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 from app import ai
 from app.database import engine
-from app.services import jobs, photo_search
+from app.services import jobs, photo_details, photo_search
 
 log = logging.getLogger("worker")
+WORK = photo_search.WORK | photo_details.WORK
 LOOK_AGAIN = 30  # seconds, for jobs that wait to be tried again
 
 
@@ -25,7 +26,7 @@ def work_once(db: Session, model: ai.Embedder) -> bool:
         return False
     kind, tries = job.kind, job.tries
     try:
-        photo_search.WORK[kind](db, model, job)
+        WORK[kind](db, model, job)
         jobs.finish(db, job)
         log.info("%s done", kind)
     except Exception as error:  # one bad job must not stop the others
