@@ -31,7 +31,7 @@ from app.schemas import (
     VariantOut,
     now,
 )
-from app.services import stock, storage
+from app.services import photo_search, stock, storage
 from app.services.ops import Actor
 
 MAX_PHOTOS = 6
@@ -429,6 +429,7 @@ def confirm_photo(db: Session, actor: Actor, photo_id: UUID) -> PhotoOut:
     photo = get_photo(db, actor, photo_id)
     photo.status = "uploaded"
     db.flush()
+    photo_search.photo_saved(db, photo)
     return photo_out(photo)
 
 

@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import ai
 from app.errors import Problem
 from app.models import Category, Channel, Hold, Photo, Product, Shop
 from app.schemas import (
@@ -137,4 +138,5 @@ def pull(db: Session, actor: Actor, since: int) -> PullOut:
         ),
         photos=[catalog.photo_out(photo) for photo in changed(Photo)],
         holds=[HoldOut.model_validate(row) for row in changed(Hold)],
+        photo_search=ai.is_on(),
     )

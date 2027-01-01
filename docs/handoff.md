@@ -87,6 +87,26 @@ Also:
 - GitHub builds the Android app on every push that changes frontend/.
 - M-Pesa is the payment already picked on every sale.
 
+## Photo AI (phase 2), added 2027-01-01
+- The plan is a separate document. The app uses open source models only.
+- Find by photo: the phone sends a 320 pixel photo, app/worker.py turns it
+  into numbers with the model, and the database gives the five pieces that
+  look most alike. She picks one. AI never changes a piece or a count.
+- app/ai is the only place that knows the model. AI_MODEL picks it, and empty
+  means off: the button is hidden and everything else works as before.
+- Tables (migration 0006): jobs, photo_embeddings, ai_suggestions. A new photo
+  gets its numbers in the background. Photos from before are added when the
+  worker starts.
+- The database needs the pgvector extension, so docker-compose.yml uses the
+  pgvector image of the same PostgreSQL 17. The data stays.
+- The worker needs about 450 MB of memory, too much for the small Render
+  plans next to the API. It can run anywhere that reaches the database and the
+  photo bucket.
+- Measure a model on real photos: python -m app.ai.measure <folder>, in an
+  environment with requirements-ai.txt.
+- Tests: pip install -r requirements-ai.txt first, or the photo tests are
+  skipped.
+
 ## Not done
 - The app has not been on a real phone yet. It needs an https address first,
   because phones only allow offline use over https.

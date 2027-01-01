@@ -11,6 +11,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    field_validator,
 )
 
 
@@ -274,6 +275,28 @@ class UploadOut(BaseModel):
     content_type: str
 
 
+class SearchMatch(BaseModel):
+    product_id: UUID
+    score: float  # how alike, 1 is the same picture
+
+
+class SearchOut(Out):
+    id: UUID
+    status: Literal["waiting", "ready", "failed"]
+    matches: list[SearchMatch] = Field(validation_alias="said", default=[])
+
+    @field_validator("matches", mode="before")
+    @classmethod
+    def none_yet(cls, value):
+        return value or []
+
+
+class SearchAnswer(BaseModel):
+    """Which piece it was. Empty means none of the ones shown."""
+
+    product_id: UUID | None = None
+
+
 # ---- Sales ------------------------------------------------------------------
 
 
@@ -534,3 +557,4 @@ class PullOut(BaseModel):
     variants: list[VariantOut]
     photos: list[PhotoOut]
     holds: list[HoldOut]
+    photo_search: bool  # is finding a piece by its photo turned on

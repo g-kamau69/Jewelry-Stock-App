@@ -8,6 +8,7 @@ import { keep, restore } from './lib/keepsafe.js'
 import { appReady, buzz, isNative, textFile } from './lib/native.js'
 import { createActions } from './lib/actions.js'
 import { getMeta, openDb } from './lib/db.js'
+import { createFinder } from './lib/find.js'
 import { useWide } from './hooks/useWide.js'
 import { useLeaving } from './lib/leaving.js'
 import { deviceId, mayUpload, session } from './lib/local.js'
@@ -22,6 +23,7 @@ import ItemSheet from './screens/ItemSheet.jsx'
 import AddItem from './screens/AddItem.jsx'
 import Restock from './screens/Restock.jsx'
 import ImportPieces from './screens/ImportPieces.jsx'
+import FindByPhoto from './screens/FindByPhoto.jsx'
 import QuickCount from './screens/QuickCount.jsx'
 import More from './screens/More.jsx'
 import Sales from './screens/Sales.jsx'
@@ -49,6 +51,7 @@ function useTable(db, name) {
 function OpenShop({ user, shop }) {
   const [db] = useState(() => openDb(shop.id))
   const [sync, setSync] = useState(null)
+  const [finder] = useState(() => createFinder(call))
 
   useEffect(() => {
     const engine = createSync({
@@ -98,6 +101,7 @@ function OpenShop({ user, shop }) {
   const holds = useTable(db, 'holds')
   const outbox = useTable(db, 'outbox')
   const problems = useTable(db, 'problems')
+  const photoSearch = useLiveQuery(() => getMeta(db, 'photo_search'), [db])
   const since = useLiveQuery(async () => (await getMeta(db, 'last_sync')) ?? 0, [db])
 
   // A sale only changes the outbox, so only the second step runs again.
@@ -126,7 +130,8 @@ function OpenShop({ user, shop }) {
   )
 
   const value = {
-    db, call, sync, user, shop, actions,
+    db, call, sync, user, shop, actions, finder,
+    photoSearch: Boolean(photoSearch),
     isOwner: user.role === 'owner',
     items: items ?? new Map(),
     loading: !items || since === undefined || (since === 0 && !items.size),
@@ -161,6 +166,7 @@ function Screens({ problems, isOwner }) {
         {tab === 'items' && <OpenItem path={rest.join('/')} />}
         {tab === 'add' && <AddItem savedId={rest[1]} />}
         {tab === 'restock' && <Restock key={rest[0] ?? ''} itemId={rest[0]} />}
+        {tab === 'find' && <FindByPhoto />}
         {tab === 'count' && <QuickCount />}
         {tab === 'sales' && <Sales />}
         {tab === 'import' && <ImportPieces />}
@@ -206,7 +212,7 @@ function Tabs({ tab, problems, isOwner }) {
   // A laptop has room for the sales page. On a phone it is under More.
   const withSales = useWide() && isOwner
   const tabs = withSales ? [...TABS.slice(0, 3), SALES, TABS[3]] : TABS
-  const under = { count: 'more', import: 'more', sales: withSales ? 'sales' : 'more' }
+  const under = { find: 'items', count: 'more', import: 'more', sales: withSales ? 'sales' : 'more' }
   const at = tabs.findIndex(([id]) => id === (under[tab] ?? tab))
   return (
     <nav className="tabs">
