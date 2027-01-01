@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Star, Trash2 } from 'lucide-react'
-import { labelOf } from '../lib/colours.js'
+import { colourIn, coloursOf, labelOf } from '../lib/colours.js'
 import { settings } from '../lib/local.js'
 import { money, moneyText, readGrams, readMoney } from '../lib/money.js'
+import { MOST_PHOTOS } from '../lib/photos.js'
 import { useShop } from '../shop.js'
 import { PhotoButtons, Thumb } from '../components/Photos.jsx'
+import { PhotoColour } from '../components/PhotoColour.jsx'
 import { say } from '../components/Toast.jsx'
 import { MoneyField, NumberField, TextField } from '../components/fields.jsx'
 import { SureButton } from '../components/SureButton.jsx'
@@ -143,6 +145,11 @@ function EditPhotos({ item }) {
     }
     setBusy(false)
   }
+  const colours = coloursOf(item.variants)
+  const pickColour = async (photo, colour) => {
+    if (photo.queued && (await actions.setQueuedColour(photo.id, colour))) return
+    await online(async () => db.photos.put(await api.products.setPhotoColour(photo.id, colour)), colour ? `Saved as ${colour}` : 'Saved for any colour')
+  }
   const last = Math.max(-1, ...item.photos.map((p) => p.sort_order ?? 0))
   return (
     <div className="field">
@@ -171,10 +178,14 @@ function EditPhotos({ item }) {
             >
               <Trash2 size={16} aria-label={`Remove photo ${i + 1}`} />
             </SureButton>
+            {colours.length > 1 && (
+              <PhotoColour colours={colours} value={colourIn(colours, photo.colour)} number={i + 1} disabled={busy} onPick={(colour) => pickColour(photo, colour)} />
+            )}
           </li>
         ))}
       </ul>
-      <PhotoButtons room={6 - item.photos.length} onPhotos={(photos) => actions.addPhotos(item.id, photos, last + 1)} />
+      {colours.length > 1 && item.photos.length > 0 && <p className="hint">Under each photo, pick the colour it shows.</p>}
+      <PhotoButtons room={MOST_PHOTOS - item.photos.length} onPhotos={(photos) => actions.addPhotos(item.id, photos, last + 1)} />
     </div>
   )
 }

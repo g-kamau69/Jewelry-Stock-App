@@ -14,7 +14,7 @@
 .scrim-leaving .sheet { animation: sheet-down 0.28s cubic-bezier(0.4, 0, 1, 1) both; }
 .sheet form { display: grid; gap: 18px; }
 .sheet-close { position: absolute; top: 8px; right: 6px; z-index: 2; }
-.gallery + .item-title { padding-right: 0; }
+:is(.gallery, .gallery-colours) + .item-title { padding-right: 0; }
 @keyframes appear { from { opacity: 0; } }
 @keyframes vanish { to { opacity: 0; } }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } }

@@ -193,8 +193,10 @@ export function createSync({ db, call, onLoggedOut, onShop, mayUpload = () => tr
     if (!mayUpload()) return set({ photos: 'wifi' })
     set({ photos: 'sending' })
     queue.sort((a, b) => a.sort_order - b.sort_order)
-    for (const photo of queue) {
-      if (photo.error || stopped) continue
+    for (const { id } of queue) {
+      // Read again: she may have removed it or picked a colour since.
+      const photo = await db.photoQueue.get(id)
+      if (!photo || photo.error || stopped) continue
       // The product goes first. Its photos follow on a later round.
       if (!(await db.products.get(photo.product_id))) continue
       try {
@@ -218,6 +220,7 @@ export function createSync({ db, call, onLoggedOut, onShop, mayUpload = () => tr
         thumb_bytes: photo.thumb.size,
         taken_at: photo.taken_at,
         sort_order: photo.sort_order,
+        colour: photo.colour ?? null,
       })
       await put(links.thumb_upload_url, photo.thumb, links.content_type)
       await put(links.upload_url, photo.full, links.content_type)
@@ -226,11 +229,25 @@ export function createSync({ db, call, onLoggedOut, onShop, mayUpload = () => tr
       // 409: it was saved last time, but the answer got lost.
       if (error.status !== 409) throw error
     }
+    saved = (await fixColour(photo.id, saved)) ?? saved
     await db.transaction('rw', db.photos, db.thumbs, db.photoQueue, async () => {
       if (saved) await db.photos.put(saved)
       await db.thumbs.put({ id: photo.id, blob: photo.thumb })
       await db.photoQueue.delete(photo.id)
     })
+  }
+
+  /** She can pick another colour while the photo is on its way. */
+  async function fixColour(id, saved) {
+    const colour = (await db.photoQueue.get(id))?.colour ?? null
+    if (saved && (saved.colour ?? null) === colour) return null
+    try {
+      return await call('PATCH', `/photos/${id}`, { colour })
+    } catch (error) {
+      // The piece has no such colour any more. The photo itself is safe.
+      if (error.status === 404 || error.status === 422) return null
+      throw error
+    }
   }
 
   function stop() {

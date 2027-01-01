@@ -20,7 +20,7 @@ The app must do nine things, on a phone that is cheap, on data that is costly, o
 
 | # | Feature | What she does | Rule |
 |---|---|---|---|
-| 1 | Add a product from photos | Picks 1 to 6 photos, then enters category, name, price and a count per variant | The app gives a short code, like NK-0042 |
+| 1 | Add a product from photos | Picks 1 to 20 photos, then enters category, name, price and a count per variant | The app gives a short code, like NK-0042 |
 | 2 | Variants | Adds sizes, colours or metals under one product | Each variant has its own count, selling price, buying price and low level. Every product has at least one variant, called “Standard” |
 | 3 | Two-tap sale | Taps the item, then taps “Sold 1” | A long press lets her change the number, price, channel or payment |
 | 4 | Sold out and low stock | Sees badges on the item grid | Sold out at 0. Low at or below her set level (default 1) |

@@ -34,7 +34,7 @@ from app.schemas import (
 from app.services import photo_search, stock, storage
 from app.services.ops import Actor
 
-MAX_PHOTOS = 6
+MAX_PHOTOS = 20  # enough for a few of each colour
 
 
 def find(db: Session, model, shop_id: UUID, row_id: UUID, what: str):
@@ -150,6 +150,7 @@ def photo_out(photo: Photo, full: bool = False) -> PhotoOut:
         product_id=photo.product_id,
         sort_order=photo.sort_order,
         is_cover=photo.is_cover,
+        colour=photo.colour,
         status=photo.status,
         thumb_url=storage.view_link(photo.thumb_key) if ready else None,
         url=storage.view_link(photo.object_key) if ready and full else None,
@@ -380,17 +381,57 @@ def edit_variant(
     db: Session, actor: Actor, variant_id: UUID, data: VariantEdit
 ) -> VariantOut:
     variant = stock.get_variant(db, actor.shop_id, variant_id)
+    before = variant.colour
     apply(variant, data)
     db.flush()
+    if before and before != variant.colour:
+        move_photos(db, variant, before)
     return variants_out(db, actor, Variant.id == variant.id)[0]
 
 
 # ---- Photos -----------------------------------------------------------------
 
 
+def known_colour(
+    db: Session, shop_id: UUID, product_id: UUID, colour: str | None
+) -> str | None:
+    """The colour the way the piece spells it, or None if it has no such colour."""
+    if not colour:
+        return None
+    query = (
+        select(Variant.colour)
+        .where(
+            Variant.shop_id == shop_id,
+            Variant.product_id == product_id,
+            Variant.colour.is_not(None),
+        )
+        .order_by(Variant.created_at, Variant.code)
+    )
+    colours = list(db.scalars(query))
+    if colour in colours:
+        return colour
+    same = (known for known in colours if known.lower() == colour.lower())
+    return next(same, None)
+
+
+def move_photos(db: Session, variant: Variant, before: str) -> None:
+    """A colour got a new name, so its photos follow. While another size still
+    has the old colour, they stay with that one."""
+    shop_id, product_id = variant.shop_id, variant.product_id
+    if known_colour(db, shop_id, product_id, before):
+        return
+    for photo in live_photos(db, shop_id, product_id):
+        if photo.colour and photo.colour.lower() == before.lower():
+            photo.colour = variant.colour
+    db.flush()
+
+
 def start_upload(db: Session, actor: Actor, data: PhotoIn) -> UploadOut:
     """Safe to call again: the phone gets fresh links for the same photo."""
     find(db, Product, actor.shop_id, data.product_id, "Product")
+    # The colour can be renamed while the photo waits on a phone. The photo is
+    # worth more than its colour, so it is saved without one.
+    colour = known_colour(db, actor.shop_id, data.product_id, data.colour)
     photo = db.get(Photo, data.id)
     if photo is None:
         photos = live_photos(db, actor.shop_id, data.product_id)
@@ -402,7 +443,8 @@ def start_upload(db: Session, actor: Actor, data: PhotoIn) -> UploadOut:
             object_key=f"{folder}/{data.id}.jpg",
             thumb_key=f"{folder}/{data.id}_thumb.jpg",
             is_cover=not any(other.is_cover for other in photos),
-            **data.model_dump(exclude={"thumb_bytes"}),
+            colour=colour,
+            **data.model_dump(exclude={"thumb_bytes", "colour"}),
         )
         db.add(photo)
         db.flush()
@@ -410,6 +452,9 @@ def start_upload(db: Session, actor: Actor, data: PhotoIn) -> UploadOut:
         raise Problem(409, "This id is already used")
     elif photo.status != "pending":
         raise Problem(409, "This photo is already saved")
+    else:
+        photo.colour = colour  # she may have picked another one since
+        db.flush()
     return UploadOut(
         photo=photo_out(photo),
         upload_url=storage.upload_link(photo.object_key, data.bytes),
@@ -437,6 +482,10 @@ def edit_photo(
     db: Session, actor: Actor, photo_id: UUID, data: PhotoEdit
 ) -> PhotoOut:
     photo = get_photo(db, actor, photo_id)
+    if data.colour:
+        data.colour = known_colour(db, actor.shop_id, photo.product_id, data.colour)
+        if data.colour is None:
+            raise Problem(422, "This piece does not come in that colour")
     if data.is_cover:
         # The old cover goes first: the database allows one per product.
         for other in live_photos(db, actor.shop_id, photo.product_id):

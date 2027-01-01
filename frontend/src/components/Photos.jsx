@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Camera, Images } from 'lucide-react'
-import { readyThumb, shrinkAll, thumbUrl } from '../lib/photos.js'
+import { MOST_PHOTOS, readyThumb, shrinkAll, thumbUrl } from '../lib/photos.js'
 import { useShop } from '../shop.js'
 import { say } from './Toast.jsx'
 
@@ -41,7 +41,7 @@ export function PhotoButtons({ room, single, onPhotos }) {
     setBusy(true)
     const { photos, failed } = await shrinkAll(files.slice(0, room))
     setBusy(false)
-    if (files.length > room) say('An item can have 6 photos. The extra ones were left out.')
+    if (files.length > room) say(`An item can have ${MOST_PHOTOS} photos. The extra ones were left out.`)
     else if (failed) say(failed === 1 ? '1 photo could not be read' : `${failed} photos could not be read`)
     if (photos.length) onPhotos(photos)
   }

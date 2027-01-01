@@ -69,7 +69,7 @@ export function serverStock({ products, variants, photos, photoQueue, holds = []
 function addQueued(item, photoQueue, here = new Set()) {
   const mine = photoQueue.filter((p) => p.product_id === item.id && !here.has(p.id))
   mine.sort((a, b) => a.sort_order - b.sort_order)
-  item.photos.push(...mine.map(({ id, product_id }) => ({ id, product_id, queued: true })))
+  item.photos.push(...mine.map(({ id, product_id, sort_order, colour }) => ({ id, product_id, sort_order, colour, queued: true })))
 }
 
 function newVariant(productId, fields) {

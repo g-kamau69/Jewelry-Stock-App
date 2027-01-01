@@ -136,6 +136,7 @@ class Photo(Synced, Base):
     taken_at: Mapped[datetime | None]
     sort_order: Mapped[int] = mapped_column(default=0)
     is_cover: Mapped[bool] = mapped_column(default=False)
+    colour: Mapped[str | None]  # empty: it shows the whole piece
     status: Mapped[str] = mapped_column(default="pending")
 
 

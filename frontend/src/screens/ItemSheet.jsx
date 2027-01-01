@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Bookmark, ClipboardCheck, History as HistoryIcon, PackagePlus, Pencil } from 'lucide-react'
+import { photoColours, photosIn } from '../lib/colours.js'
 import { lastSale } from '../lib/local.js'
 import { buzz } from '../lib/native.js'
 import { money } from '../lib/money.js'
@@ -102,6 +103,7 @@ function Overview({ item, here, isOwner }) {
 function Gallery({ item }) {
   const { api } = useShop()
   const [full, setFull] = useState({})
+  const [picked, setPicked] = useState(null)
   // The big picture costs data, so it only comes when she asks for it.
   const enlarge = async (photo) => {
     if (photo.queued || full[photo.id]) return
@@ -113,14 +115,28 @@ function Gallery({ item }) {
     }
   }
   if (!item.photos.length) return null
+  const colours = photoColours(item)
+  const colour = colours.includes(picked) ? picked : null // its last photo can go
+  const photos = photosIn(item.photos, colour)
   return (
-    <div className="gallery">
-      {item.photos.map((photo, i) => (
-        <button key={photo.id} onClick={() => enlarge(photo)} aria-label={`Photo ${i + 1} of ${item.photos.length}, show it sharper`}>
-          {full[photo.id] ? <img className="thumb" src={full[photo.id]} alt="" /> : <Thumb photo={photo} code={item.code} />}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="gallery" key={colour}>
+        {photos.map((photo, i) => (
+          <button key={photo.id} onClick={() => enlarge(photo)} aria-label={`Photo ${i + 1} of ${photos.length}${photo.colour ? `, ${photo.colour}` : ''}, show it sharper`}>
+            {full[photo.id] ? <img className="thumb" src={full[photo.id]} alt="" /> : <Thumb photo={photo} code={item.code} />}
+          </button>
+        ))}
+      </div>
+      {colours.length > 0 && (
+        <div className="chips gallery-colours" role="group" aria-label="Photos by colour">
+          {[null, ...colours].map((name) => (
+            <button type="button" className="chip" key={name ?? ''} aria-pressed={name === colour} onClick={() => setPicked(name)}>
+              {name ? <><Swatch colour={name} /> {name}</> : 'All photos'}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   )
 }
 

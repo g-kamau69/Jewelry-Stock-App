@@ -53,6 +53,11 @@ export function createActions({ db, user, deviceId, poke, onFail }) {
       })
     },
 
+    /** For a photo that is still on this phone. False when it has left already. */
+    async setQueuedColour(photoId, colour) {
+      return (await db.photoQueue.update(photoId, { colour })) > 0
+    },
+
     addPhotos(productId, photos, firstOrder) {
       return saveOps(db, [], {
         photos: photos.map((photo, i) => ({ ...photo, product_id: productId, sort_order: firstOrder + i })),

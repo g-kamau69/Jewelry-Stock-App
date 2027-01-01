@@ -21,6 +21,31 @@ export function labelOf({ size, colour, metal }) {
   return [plain ? null : size, colour, metal].filter(Boolean).join(' ') || 'Standard'
 }
 
+// ---- Photos of one colour ----
+
+const sameColour = (a, b) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase()
+
+/** The list's own spelling of a colour, or null when it is not there. */
+export const colourIn = (colours, colour) =>
+  (colour && colours.find((known) => sameColour(known, colour))) || null
+
+/** Every colour of a piece once, also when several sizes come in it. */
+export function coloursOf(variants) {
+  const colours = []
+  for (const { colour } of variants) if (colour && !colourIn(colours, colour)) colours.push(colour)
+  return colours
+}
+
+/** The colours that have photos. The piece's own order, then any old names. */
+export function photoColours(item) {
+  const used = coloursOf(item.photos)
+  const known = coloursOf(item.variants).filter((colour) => colourIn(used, colour))
+  return [...known, ...used.filter((colour) => !colourIn(known, colour))]
+}
+
+export const photosIn = (photos, colour) =>
+  colour ? photos.filter((photo) => sameColour(photo.colour, colour)) : photos
+
 // ---- The boxes on "Add an item": one for each size in each colour ----
 
 export const newLine = (size, colour = '') => {
