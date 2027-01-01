@@ -7,9 +7,8 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.errors import Problem, not_found
-from app.models import Category, Channel, Photo, Product, StockMove, Variant
+from app.models import Category, Channel, Inventory, Photo, Product, StockMove, Variant
 from app.schemas import (
-    Action,
     AddVariantIn,
     CategoryIn,
     CategoryOut,
@@ -33,6 +32,7 @@ from app.schemas import (
 )
 from app.services import photo_search, stock, storage
 from app.services.ops import Actor
+from app.services.places import pick_place
 
 MAX_PHOTOS = 20  # enough for a few of each colour
 
@@ -121,6 +121,8 @@ def variants_out(db: Session, actor: Actor, *filters) -> list[VariantOut]:
         .where(*filters)
         .order_by(Variant.created_at, Variant.code)
     )
+    rows = db.execute(query).all()
+    places = stock.count_by_place(db, actor.shop_id, [row[0].id for row in rows])
     return [
         VariantOut(
             id=variant.id,
@@ -138,8 +140,9 @@ def variants_out(db: Session, actor: Actor, *filters) -> list[VariantOut]:
             avg_cost_cents=variant.avg_cost_cents if actor.is_owner else None,
             on_hand=amount,
             status=status,
+            places=places.get(variant.id, []),
         )
-        for variant, amount, status, product in db.execute(query)
+        for variant, amount, status, product in rows
     ]
 
 
@@ -254,7 +257,12 @@ def changed_since(shop_id: UUID, since: int):
     moved = select(StockMove.variant_id).where(
         StockMove.shop_id == shop_id, StockMove.change_seq > since
     )
-    return or_(Variant.change_seq > since, Variant.id.in_(moved))
+    kept = select(Inventory.variant_id).where(
+        Inventory.shop_id == shop_id, Inventory.change_seq > since
+    )
+    return or_(
+        Variant.change_seq > since, Variant.id.in_(moved), Variant.id.in_(kept)
+    )
 
 
 # ---- Changing products ------------------------------------------------------
@@ -265,14 +273,21 @@ def check_weight(product: Product) -> None:
         raise Problem(422, "Weight and purity are required when selling by weight")
 
 
+def check_one_of_a_kind(product: Product, sizes: int, most: int = 0) -> None:
+    if product.one_of_a_kind and (sizes > 1 or most > 1):
+        raise Problem(422, "A one of a kind piece has one size and a count of 1")
+
+
 def add_product(db: Session, actor: Actor, data: ProductIn) -> ProductOut:
     category = find(db, Category, actor.shop_id, data.category_id, "Category")
     product = Product(
         shop_id=actor.shop_id,
         code=f"{category.code_prefix}-{category.next_number:04d}",
-        **data.model_dump(exclude={"variants", "happened_at", "device_id"}),
+        **data.model_dump(exclude={"variants", "place_id", "happened_at", "device_id"}),
     )
     check_weight(product)
+    most = max((variant.opening_count for variant in data.variants), default=0)
+    check_one_of_a_kind(product, len(data.variants), most)
     category.next_number += 1
     db.add(product)
     db.flush()
@@ -296,7 +311,7 @@ def make_variant(
     product: Product,
     variant_id: UUID,
     data: VariantFields,
-    action: Action,
+    action: ProductIn | AddVariantIn,
 ) -> None:
     taken = set(
         db.scalars(
@@ -305,6 +320,7 @@ def make_variant(
             )
         )
     )
+    check_one_of_a_kind(product, len(taken) + 1, data.opening_count)
     code = variant_code(product.code, data, taken)
     variant = Variant(
         id=variant_id,
@@ -318,9 +334,11 @@ def make_variant(
         avg_cost_cents=data.unit_cost_cents,
         **data.model_dump(
             include={
-                "size", "colour", "metal", "low_level", "price_cents", "weight_g_override"
+                "size", "colour", "metal", "price_cents", "weight_g_override"
             }
         ),
+        # Running low means nothing when there is only one.
+        low_level=0 if product.one_of_a_kind else data.low_level,
     )
     db.add(variant)
     db.flush()
@@ -329,6 +347,7 @@ def make_variant(
             db,
             actor,
             variant,
+            pick_place(db, actor.shop_id, action.place_id),
             "opening",
             data.opening_count,
             action,
@@ -374,6 +393,11 @@ def edit_product(
     with db.no_autoflush:
         apply(product, data)
         check_weight(product)
+    if data.one_of_a_kind:
+        sizes = variants_out(db, actor, Variant.product_id == product.id)
+        check_one_of_a_kind(product, len(sizes), max(size.on_hand for size in sizes))
+        for size in sizes:
+            stock.get_variant(db, actor.shop_id, size.id).low_level = 0
     return product_out(db, actor, product.id)
 
 

@@ -43,6 +43,7 @@ class ReportOut(BaseModel):
     best: list[BestSeller]
     channels: list[NamedTotal]
     payments: list[NamedTotal]
+    places: list[NamedTotal]
     stock: StockValue
 
 

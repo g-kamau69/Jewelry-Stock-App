@@ -15,6 +15,8 @@ PostgreSQL and a phone app that works offline.
   walks all of them.
 - The server checks the role with Owner or Anyone from app/auth.py. Hiding a
   button is not a check. Staff never receive buying prices.
+- Staff may sell from and move stock between all places of their shop. Only the
+  owner adds, renames or hides a place.
 - An op from sync passes the same checks as a normal request.
 
 ## Login

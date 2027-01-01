@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.errors import Problem
-from app.models import Category, Channel, Shop, User
+from app.models import Category, Channel, Place, Shop, User
 from app.services import accounts
 
 CATEGORIES = {
@@ -38,6 +38,7 @@ def open_shop(db: Session, shop_name: str, owner: str, phone: str, pin: str) -> 
         role="owner",
     )
     db.add(user)
+    db.add(Place(shop_id=shop.id, name="Main shop", kind="shop", is_main=True))
     for prefix, name in CATEGORIES.items():
         db.add(Category(shop_id=shop.id, name=name, code_prefix=prefix))
     names = [(group, name) for group, names in CHANNELS.items() for name in names]

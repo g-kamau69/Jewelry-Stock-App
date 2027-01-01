@@ -4,6 +4,7 @@ import { useWide } from '../hooks/useWide.js'
 import { look } from '../lib/look.js'
 import { settings } from '../lib/local.js'
 import { money } from '../lib/money.js'
+import { countAt } from '../lib/places.js'
 import { go } from '../lib/router.js'
 import { badge, compareCodes, search } from '../lib/stock.js'
 import { useSyncLine } from '../hooks/useSyncLine.js'
@@ -29,11 +30,13 @@ const has = (status) => {
 export default function Items() {
   const shop = useShop()
   const { name } = look.use()
-  const { items, categories, isOwner, loading } = shop
+  const { items, categories, places, isOwner, loading } = shop
   const line = useSyncLine(shop)
   const [text, setText] = useState('')
   const [category, setCategory] = useState(null)
   const [status, setStatus] = useState(null)
+  const [pickedPlace, setPlace] = useState(null)
+  const placeId = places.some((place) => place.id === pickedPlace) ? pickedPlace : null
   const typed = useDeferredValue(text)
   const wide = useWide()
   const asList = settings.use().view === 'list' && wide
@@ -54,8 +57,9 @@ export default function Items() {
     let list = status === 'archived' ? all.filter((item) => item.status === 'archived') : active
     if (category) list = list.filter((item) => item.category_id === category)
     if (status && status !== 'archived') list = list.filter(has(status))
+    if (placeId) list = list.filter((item) => item.variants.some((v) => countAt(v, placeId) !== 0))
     return search(list, typed)
-  }, [all, active, category, status, typed])
+  }, [all, active, category, status, placeId, typed])
 
   const pick = (value, current, set) => set(value === current ? null : value)
 
@@ -95,6 +99,14 @@ export default function Items() {
             </button>
           ))}
         </div>
+        {places.length > 1 && (
+          <div className="chips chips-scroll" role="group" aria-label="Place">
+            <button className="chip" aria-pressed={!placeId} onClick={() => setPlace(null)}>All places</button>
+            {places.map(({ id, name }) => (
+              <button key={id} className="chip" aria-pressed={placeId === id} onClick={() => pick(id, placeId, setPlace)}>{name}</button>
+            ))}
+          </div>
+        )}
         <div className="chips chips-scroll chips-status" role="group" aria-label="Status">
           {[...STATUS, ...(isOwner && archived ? [['archived', 'Archived']] : [])].map(([id, name]) => (
             <button key={id} className="chip" aria-pressed={status === id} onClick={() => pick(id, status, setStatus)}>
@@ -118,7 +130,7 @@ export default function Items() {
           </div>
         )
       ) : shown.length ? (
-        <Grid items={shown} asList={asList} categories={categories} key={`${category} ${status}`} />
+        <Grid items={shown} asList={asList} categories={categories} placeId={placeId} key={`${category} ${status} ${placeId}`} />
       ) : all.length ? (
         <Empty title="Nothing here">
           <p>No item matches what you picked.</p>
@@ -133,7 +145,7 @@ export default function Items() {
   )
 }
 
-function Grid({ items, asList, categories }) {
+function Grid({ items, asList, categories, placeId }) {
   const [limit, setLimit] = useState(PAGE)
   const end = useRef(null)
   const more = items.length > limit
@@ -149,10 +161,10 @@ function Grid({ items, asList, categories }) {
   return (
     <>
       {asList ? (
-        <ItemTable items={items.slice(0, limit)} categories={categories} />
+        <ItemTable items={items.slice(0, limit)} categories={categories} placeId={placeId} />
       ) : (
         <ul className="grid">
-          {items.slice(0, limit).map((item) => <Cell key={item.id} item={item} />)}
+          {items.slice(0, limit).map((item) => <Cell key={item.id} item={item} placeId={placeId} />)}
         </ul>
       )}
       {more && <div ref={end} className="grid-end" />}
@@ -160,7 +172,7 @@ function Grid({ items, asList, categories }) {
   )
 }
 
-function ItemTable({ items, categories }) {
+function ItemTable({ items, categories, placeId }) {
   const names = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories])
   return (
     <table className="item-table">
@@ -168,7 +180,7 @@ function ItemTable({ items, categories }) {
         <tr><th scope="col">Item</th><th scope="col">Category</th><th scope="col">Sizes and colours</th><th scope="col" className="number">Price</th><th scope="col">In stock</th></tr>
       </thead>
       <tbody>
-        {items.map((item) => <Row key={item.id} item={item} category={names.get(item.category_id)} />)}
+        {items.map((item) => <Row key={item.id} item={item} category={names.get(item.category_id)} placeId={placeId} />)}
       </tbody>
     </table>
   )
@@ -183,8 +195,8 @@ function priceOf(item) {
 
 const KINDS_SHOWN = 4
 
-const Row = memo(function Row({ item, category }) {
-  const { kind, text } = badge(item)
+const Row = memo(function Row({ item, category, placeId }) {
+  const { kind, text } = badge(item, placeId)
   const kinds = item.variants.filter((v) => v.size || v.colour)
   return (
     <tr onClick={() => go(`/items/${item.id}`)}>
@@ -210,8 +222,8 @@ const Row = memo(function Row({ item, category }) {
   )
 })
 
-const Cell = memo(function Cell({ item }) {
-  const { kind, text } = badge(item)
+const Cell = memo(function Cell({ item, placeId }) {
+  const { kind, text } = badge(item, placeId)
   return (
     <li>
       <button className="cell" onClick={() => go(`/items/${item.id}`)}>

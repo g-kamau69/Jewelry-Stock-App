@@ -16,6 +16,9 @@ from app.schemas import (
     PhotoEdit,
     PhotoIn,
     PhotoOut,
+    PlaceEdit,
+    PlaceIn,
+    PlaceOut,
     ProductEdit,
     ProductIn,
     ProductLine,
@@ -24,7 +27,7 @@ from app.schemas import (
     VariantEdit,
     VariantOut,
 )
-from app.services import catalog, stock
+from app.services import catalog, places, stock
 from app.services.ops import run_op
 
 router = APIRouter()
@@ -56,6 +59,23 @@ def add_channel(data: ChannelIn, actor: Owner, db: Db):
 def edit_channel(channel_id: UUID, data: ChannelEdit, actor: Owner, db: Db):
     work = lambda: catalog.edit_channel(db, actor, channel_id, data)
     return run_op(db, actor, None, "edit_channel", work).result
+
+
+@router.get("/places", response_model=list[PlaceOut], tags=["lists"])
+def list_places(actor: Anyone, db: Db):
+    return places.list_places(db, actor.shop_id)
+
+
+@router.post("/places", response_model=PlaceOut, tags=["lists"])
+def add_place(data: PlaceIn, actor: Owner, db: Db):
+    work = lambda: places.add_place(db, actor, data)
+    return run_op(db, actor, data.id, "add_place", work).result
+
+
+@router.patch("/places/{place_id}", response_model=PlaceOut, tags=["lists"])
+def edit_place(place_id: UUID, data: PlaceEdit, actor: Owner, db: Db):
+    work = lambda: places.edit_place(db, actor, place_id, data)
+    return run_op(db, actor, None, "edit_place", work).result
 
 
 @router.get("/products", tags=["products"])

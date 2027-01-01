@@ -3,6 +3,7 @@ from app.schemas.base import *
 from app.schemas.holds import *
 from app.schemas.people import *
 from app.schemas.photos import *
+from app.schemas.places import *
 from app.schemas.products import *
 from app.schemas.reports import *
 from app.schemas.sales import *

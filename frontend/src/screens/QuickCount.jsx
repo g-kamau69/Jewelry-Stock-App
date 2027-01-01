@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { createOnce } from '../lib/once.js'
 import { go } from '../lib/router.js'
+import { countAt, keptAt, mainOf } from '../lib/places.js'
 import { compareCodes } from '../lib/stock.js'
 import { useDraft } from '../hooks/useDraft.js'
 import { useShop } from '../shop.js'
 import { Thumb } from '../components/Photos.jsx'
 import { Choice } from '../components/Choice.jsx'
 import { Notice } from '../components/Notice.jsx'
+import { PlaceChoice } from '../components/PlaceChoice.jsx'
 import { Page } from '../components/Page.jsx'
 import { SureButton } from '../components/SureButton.jsx'
 import { Tag } from '../components/Tag.jsx'
@@ -27,7 +29,9 @@ export default function QuickCount() {
 }
 
 function Start({ onStart }) {
-  const { items, categories, actions, waiting, sync } = useShop()
+  const { items, categories, places, here, actions, waiting, sync } = useShop()
+  const [placeId, setPlaceId] = useState(here?.id)
+  const place = places.find((p) => p.id === placeId) ?? here
   const [category, setCategory] = useState('all')
   const [warned, setWarned] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -35,7 +39,7 @@ function Start({ onStart }) {
   const list = [...items.values()]
     .filter((item) => item.status === 'active' && (category === 'all' || item.category_id === category))
     .sort((a, b) => compareCodes(a.code, b.code))
-    .flatMap((item) => item.variants.map((variant) => variant.id))
+    .flatMap((item) => item.variants.filter((variant) => !place || keptAt(variant, place)).map((variant) => variant.id))
 
   const start = async () => {
     setBusy(true)
@@ -46,10 +50,11 @@ function Start({ onStart }) {
       return
     }
     const categoryId = category === 'all' ? null : category
-    const countId = await actions.startCount(categoryId)
+    const countId = await actions.startCount(categoryId, place?.id)
     onStart({
       countId,
-      name: categoryId ? categories.find((c) => c.id === categoryId).name : 'All items',
+      placeId: place?.id,
+      name: [categoryId ? categories.find((c) => c.id === categoryId).name : 'All items', places.length > 1 && place.name].filter(Boolean).join(', '),
       list, at: 0, counted: 0, fixed: 0, net: 0,
     })
   }
@@ -57,6 +62,7 @@ function Start({ onStart }) {
   return (
     <Page title="Quick count" backTo="/more">
       <p>Look at each piece and say if the app’s number is right. You can stop and carry on later.</p>
+      <PlaceChoice label="Where you are counting" value={place?.id} onChange={setPlaceId} />
       <Choice label="What to count" options={[['all', 'All items'], ...categories.map((c) => [c.id, c.name])]} value={category} onChange={setCategory} />
       {warned && (
         <Notice>
@@ -72,7 +78,9 @@ function Start({ onStart }) {
 }
 
 function Walk({ count, setCount, onEnd }) {
-  const { items, actions } = useShop()
+  const { items, allPlaces, actions } = useShop()
+  // A count from before places is for the main one.
+  const placeId = count.placeId ?? mainOf(allPlaces)?.id
   // The number on the screen when she said "Different". A sale that syncs in
   // while she types must not change what she is comparing with.
   const [different, setDifferent] = useState(null)
@@ -82,6 +90,7 @@ function Walk({ count, setCount, onEnd }) {
   for (const item of items.values()) for (const variant of item.variants) found.set(variant.id, { item, variant })
   const id = count.list[count.at]
   const here = found.get(id)
+  const says = here && countAt(here.variant, placeId)
 
   const end = async (state) => {
     await actions.finishCount(state.countId)
@@ -96,7 +105,7 @@ function Walk({ count, setCount, onEnd }) {
   }
   const save = async (expected, counted, reason) => {
     const { item, variant } = here
-    await actions.countLine({ countId: count.countId, variant, name: variant.code ?? item.name, expected, counted, reason })
+    await actions.countLine({ countId: count.countId, placeId, variant, name: variant.code ?? item.name, expected, counted, reason })
     const fixed = counted !== expected
     await next({ counted: count.counted + 1, fixed: count.fixed + fixed, net: count.net + counted - expected })
   }
@@ -115,11 +124,11 @@ function Walk({ count, setCount, onEnd }) {
             <Tag code={here.variant.code} />
             <h2>{here.item.name}, {here.variant.label}</h2>
           </div>
-          <p className="app-says">The app says <strong>{different ?? here.variant.on_hand}</strong></p>
+          <p className="app-says">The app says <strong>{different ?? says}</strong></p>
           {different === null ? (
             <div className="pair">
-              <button className="button" disabled={here.variant.on_hand < 0} onClick={() => once(() => save(here.variant.on_hand, here.variant.on_hand, null))}>Matches</button>
-              <button className="button button-quiet" onClick={() => setDifferent(here.variant.on_hand)}>Different</button>
+              <button className="button" disabled={says < 0} onClick={() => once(() => save(says, says, null))}>Matches</button>
+              <button className="button button-quiet" onClick={() => setDifferent(says)}>Different</button>
             </div>
           ) : (
             <DifferentForm expected={different} button="Save and go on" onSave={(counted, reason) => once(() => save(different, counted, reason))} />

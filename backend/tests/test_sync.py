@@ -213,7 +213,9 @@ def test_excel_file(owner):
     owner.sell(sold)
 
     book = openpyxl.load_workbook(BytesIO(owner.get("/export.xlsx")))
-    assert book.sheetnames == ["Products", "Variants and counts", "Sales", "Reserved", "Moves"]
+    assert book.sheetnames == [
+        "Products", "Variants and counts", "Places", "Sales", "Reserved", "Moves",
+    ]
     sheets = {page.title: list(page.values)[1:] for page in book}
     assert len(sheets["Products"]) == 20
     assert book["Products"]["B2"].data_type == "s"  # text, not a formula

@@ -78,6 +78,7 @@ function Report({ report }) {
         <Best best={report.best} />
         <Totals title="How they paid" rows={report.payments.map((row) => ({ ...row, name: PAYMENTS[row.name] ?? row.name }))} />
         <Totals title="Where it sold" rows={report.channels} />
+        {report.places?.length > 1 && <Totals title="Taken from" rows={report.places} />}
       </div>
     </>
   )

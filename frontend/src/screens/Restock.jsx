@@ -8,6 +8,7 @@ import { Thumb } from '../components/Photos.jsx'
 import { ItemPicker } from '../components/ItemPicker.jsx'
 import { say } from '../components/Toast.jsx'
 import { MoneyField, TextField } from '../components/fields.jsx'
+import { PlaceChoice } from '../components/PlaceChoice.jsx'
 import { Page } from '../components/Page.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 import { SureButton } from '../components/SureButton.jsx'
@@ -16,7 +17,7 @@ import { Tag } from '../components/Tag.jsx'
 const EMPTY = { supplier: '', lines: [] }
 
 export default function Restock({ itemId }) {
-  const { db, items, actions, loading } = useShop()
+  const { db, items, places, here, actions, loading } = useShop()
   const [draft, setDraft, ready] = useDraft(db, 'restock', EMPTY)
   const [error, setError] = useState(null)
   if (!ready || loading) return <Page title="Restock" />
@@ -34,6 +35,7 @@ export default function Restock({ itemId }) {
     setDraft((old) => ({ ...old, lines: [{ variant_id: variant.id, qty: '1', cost: '' }, ...old.lines] }))
   }
 
+  const placeId = places.find((place) => place.id === draft.placeId)?.id ?? here?.id
   const pieces = lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0)
   const cost = lines.reduce((sum, line) => sum + (readMoney(line.cost) ?? 0) * (Number(line.qty) || 0), 0)
 
@@ -45,7 +47,7 @@ export default function Restock({ itemId }) {
     }))
     if (ready.some((line) => !line.qty)) return setError('Every line needs a number of pieces')
     if (ready.some((line) => line.unit_cost_cents === undefined)) return setError('A buying price looks wrong. Type it like 650')
-    await actions.restock({ lines: ready.reverse(), supplier: draft.supplier.trim() || null })
+    await actions.restock({ lines: ready.reverse(), supplier: draft.supplier.trim() || null, placeId })
     setDraft(EMPTY)
     say(pieces === 1 ? '1 piece added to stock' : `${pieces} pieces added to stock`)
     go('/items')
@@ -89,6 +91,7 @@ export default function Restock({ itemId }) {
       </ul>
       {lines.length > 0 && (
         <>
+          <PlaceChoice label="Where it goes" value={placeId} onChange={(id) => setDraft((old) => ({ ...old, placeId: id }))} />
           <TextField label="Supplier (optional)" value={draft.supplier} onChange={(supplier) => setDraft((old) => ({ ...old, supplier }))} maxLength={120} />
           <p className="total">
             {pieces} {pieces === 1 ? 'piece' : 'pieces'}{cost > 0 && `, ${money(cost)}`}

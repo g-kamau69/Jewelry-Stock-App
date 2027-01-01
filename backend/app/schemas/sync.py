@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.schemas.base import Short, When
 from app.schemas.holds import HoldOut
 from app.schemas.photos import PhotoOut
+from app.schemas.places import PlaceOut
 from app.schemas.products import CategoryOut, ProductRow, VariantOut
 from app.schemas.sales import ChannelOut
 from app.schemas.shops import ShopOut
@@ -45,6 +46,7 @@ class PullOut(BaseModel):
     shop: ShopOut  # so a new look reaches every phone
     categories: list[CategoryOut]
     channels: list[ChannelOut]
+    places: list[PlaceOut]
     products: list[ProductRow]
     variants: list[VariantOut]
     photos: list[PhotoOut]

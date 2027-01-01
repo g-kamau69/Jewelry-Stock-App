@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Camera, Search, X } from 'lucide-react'
 import { createFinder } from '../lib/find.js'
+import { countAt } from '../lib/places.js'
 import { compareCodes, search } from '../lib/stock.js'
 import { useShop } from '../shop.js'
 import { PhotoFinder } from './PhotoFinder.jsx'
@@ -12,9 +13,10 @@ const PAGE = 12 // pictures are only fetched for what is on the screen
 
 /**
  * Find a piece by its photo, code or name, and tap a size.
+ * With `placeId`, the numbers are for that place.
  * Invoice lines can later offer their matches in this list.
  */
-export function ItemPicker({ onPick, picked, start = '' }) {
+export function ItemPicker({ onPick, picked, start = '', placeId = null }) {
   const { items, categories, api, photoSearch } = useShop()
   const [finder] = useState(() => createFinder(api))
   const [byPhoto, setByPhoto] = useState(false)
@@ -52,6 +54,7 @@ export function ItemPicker({ onPick, picked, start = '' }) {
             <PickerRow
               item={item}
               picked={picked}
+              placeId={placeId}
               onPick={(piece, variant) => {
                 finder.pick(piece.id)
                 finder.clear() // ready for the next piece
@@ -61,11 +64,11 @@ export function ItemPicker({ onPick, picked, start = '' }) {
           )}
         </PhotoFinder>
       )}
-      {found.map((item) => <PickerRow key={item.id} item={item} onPick={onPick} picked={picked} />)}
+      {found.map((item) => <PickerRow key={item.id} item={item} onPick={onPick} picked={picked} placeId={placeId} />)}
       {typed.trim() && !found.length && <p className="hint">No item matches “{typed.trim()}”.</p>}
       {open && (
         <div className="picker-open">
-          <PickerRow item={open} onPick={onPick} picked={picked} />
+          <PickerRow item={open} onPick={onPick} picked={picked} placeId={placeId} />
           <button type="button" className="icon-button" aria-label="Close" onClick={() => setOpenId(null)}><X size={20} aria-hidden /></button>
         </div>
       )}
@@ -94,7 +97,7 @@ export function ItemPicker({ onPick, picked, start = '' }) {
   )
 }
 
-function PickerRow({ item, onPick, picked }) {
+function PickerRow({ item, onPick, picked, placeId }) {
   return (
     <div className="picker-row">
       <Thumb photo={item.photos[0]} code={item.code} />
@@ -103,7 +106,7 @@ function PickerRow({ item, onPick, picked }) {
         <div className="chips">
           {item.variants.map((variant) => (
             <button type="button" className="chip" key={variant.id} aria-pressed={picked.has(variant.id)} onClick={() => onPick(item, variant)}>
-              <Swatch colour={variant.colour} />{variant.label} <small>{variant.on_hand} left</small>
+              <Swatch colour={variant.colour} />{variant.label} <small>{placeId ? `${countAt(variant, placeId)} there` : `${variant.on_hand} left`}</small>
             </button>
           ))}
         </div>

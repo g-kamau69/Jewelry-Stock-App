@@ -43,7 +43,7 @@ class VariantIn(VariantFields):
 
 
 class AddVariantIn(VariantFields, Action):
-    pass
+    place_id: UUID | None = None  # where the opening count is. Left out: the main place
 
 
 class VariantEdit(BaseModel):
@@ -69,7 +69,9 @@ class ProductIn(Action):
     purity: Short | None = None
     kind: Short | None = None  # what type of watch
     gender: Gender | None = None
+    one_of_a_kind: bool = False  # there is only this one, so never more than 1
     notes: Note | None = None
+    place_id: UUID | None = None  # where the opening counts are. Left out: the main place
     # With no variants, the product gets one called "Standard".
     variants: list[VariantIn] = Field(default=[], max_length=50)
 
@@ -84,6 +86,7 @@ class ProductEdit(BaseModel):
     purity: Short | None = None
     kind: Short | None = None  # what type of watch
     gender: Gender | None = None
+    one_of_a_kind: bool = None
     notes: Note | None = None
     status: Literal["active", "archived"] = None
 
@@ -95,6 +98,12 @@ class CountOut(BaseModel):
     variant_id: UUID
     on_hand: int
     status: StockStatus
+
+
+class PlaceCount(BaseModel):
+    place_id: UUID
+    on_hand: int
+    needs_check: bool
 
 
 class VariantOut(BaseModel):
@@ -111,8 +120,9 @@ class VariantOut(BaseModel):
     selling_price_cents: int | None  # what to charge
     weight_g_override: Decimal | None
     avg_cost_cents: int | None  # only the owner sees this
-    on_hand: int
+    on_hand: int  # in all places together
     status: StockStatus
+    places: list[PlaceCount]
 
 
 class ProductRow(Out):
@@ -127,6 +137,7 @@ class ProductRow(Out):
     purity: str | None
     kind: str | None
     gender: str | None
+    one_of_a_kind: bool
     status: str
     notes: str | None
 

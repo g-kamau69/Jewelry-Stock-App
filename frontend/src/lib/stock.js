@@ -4,6 +4,7 @@
 // reply or a refused change can never leave a wrong count behind.
 import { labelOf } from './colours.js'
 import { sellingPrice } from './money.js'
+import { countAt } from './places.js'
 
 // Made once: building one of these for every comparison is slow on a phone.
 const inOrder = new Intl.Collator('en', { numeric: true })
@@ -19,8 +20,10 @@ function bySize(a, b) {
 }
 
 function status(variant) {
-  if (variant.needsCheck || variant.on_hand < 0) return 'check'
+  // One place below zero needs a look, also when another has enough to hide it.
+  if (variant.places.some((spot) => spot.needs_check || spot.on_hand < 0)) return 'check'
   if (variant.on_hand === 0) return 'sold_out'
+  if (variant.only) return 'ok' // the only one of its kind is never low
   return variant.on_hand <= variant.low_level ? 'low' : 'ok'
 }
 
@@ -28,6 +31,7 @@ function finish(product) {
   product.variants.sort(bySize)
   for (const variant of product.variants) {
     variant.price = sellingPrice(product, variant)
+    variant.only = Boolean(product.one_of_a_kind)
     variant.status = status(variant)
     variant.reserved = variant.holds.reduce((sum, hold) => sum + hold.qty, 0)
   }
@@ -36,7 +40,7 @@ function finish(product) {
 }
 
 /** Products as the server last described them: a Map of id -> product. */
-export function serverStock({ products, variants, photos, photoQueue, holds = [] }) {
+export function serverStock({ products, variants, photos, photoQueue, holds = [], mainId = null }) {
   const items = new Map()
   for (const row of products) items.set(row.id, { ...row, variants: [], photos: [] })
   const held = new Map()
@@ -47,9 +51,8 @@ export function serverStock({ products, variants, photos, photoQueue, holds = []
     items.get(row.product_id)?.variants.push({
       ...row,
       holds: held.get(row.id) ?? [],
-      // The server says "check" for a count below zero too. That part is
-      // worked out again here, because the count may change.
-      needsCheck: row.status === 'check' && row.on_hand >= 0,
+      // Counts from before places: everything is in the main one.
+      places: row.places ?? [{ place_id: mainId, on_hand: row.on_hand, needs_check: row.status === 'check' && row.on_hand >= 0 }],
     })
   }
   const here = new Set()
@@ -72,7 +75,8 @@ function addQueued(item, photoQueue, here = new Set()) {
   item.photos.push(...mine.map(({ id, product_id, sort_order, colour }) => ({ id, product_id, sort_order, colour, queued: true })))
 }
 
-function newVariant(productId, fields) {
+function newVariant(productId, { place_id, ...fields }) {
+  const count = fields.opening_count ?? 0
   return {
     low_level: 1,
     price_cents: null,
@@ -85,8 +89,8 @@ function newVariant(productId, fields) {
     product_id: productId,
     code: null, // the server makes the code
     avg_cost_cents: null,
-    on_hand: fields.opening_count ?? 0,
-    needsCheck: false,
+    on_hand: count,
+    places: count ? [{ place_id, on_hand: count, needs_check: false }] : [],
     holds: [],
   }
 }
@@ -102,8 +106,9 @@ function ownersOf(base) {
   return owners.get(base)
 }
 
-/** The server's stock with this phone's own changes on top. */
-export function withOps(base, ops, photoQueue = []) {
+/** The server's stock with this phone's own changes on top. A change without a
+ *  place is from before places, and the server puts it in the main one. */
+export function withOps(base, ops, photoQueue = [], mainId = null) {
   if (!ops.length) return base
   const items = new Map(base)
   const touched = new Map()
@@ -117,7 +122,7 @@ export function withOps(base, ops, photoQueue = []) {
     if (!touched.has(id)) {
       const item = items.get(id)
       if (!item) return null
-      const copy = { ...item, waiting: true, variants: item.variants.map((v) => ({ ...v })) }
+      const copy = { ...item, waiting: true, variants: item.variants.map((v) => ({ ...v, places: v.places.map((spot) => ({ ...spot })) })) }
       touched.set(id, copy)
       items.set(id, copy)
     }
@@ -126,18 +131,24 @@ export function withOps(base, ops, photoQueue = []) {
   const editVariant = (id) => edit(added.get(id) ?? known.get(id))?.variants.find((v) => v.id === id)
   const addVariant = (item, fields) => {
     if (item.variants.some((v) => v.id === fields.id)) return
-    item.variants.push(newVariant(item.id, fields))
+    item.variants.push(newVariant(item.id, { ...fields, place_id: fields.place_id ?? mainId }))
     added.set(fields.id, item.id)
+  }
+  const spotOf = (variant, placeId) => {
+    const place_id = placeId ?? mainId
+    let spot = variant.places.find((s) => s.place_id === place_id)
+    if (!spot) variant.places.push((spot = { place_id, on_hand: 0, needs_check: false }))
+    return spot
   }
 
   for (const { op_id, op_type, payload, happened_at, effects = [] } of ops) {
     if (op_type === 'create_product') {
       if (!items.has(op_id)) {
-        const { variants, ...fields } = payload
+        const { variants, place_id, ...fields } = payload
         const item = { ...fields, id: op_id, code: null, status: 'active', variants: [], photos: [] }
         addQueued(item, photoQueue)
         items.set(op_id, item)
-        for (const fields of variants) addVariant(edit(op_id), fields)
+        for (const fields of variants) addVariant(edit(op_id), { ...fields, place_id })
       }
     } else if (op_type === 'add_variant') {
       const item = edit(payload.product_id)
@@ -153,7 +164,7 @@ export function withOps(base, ops, photoQueue = []) {
     } else if (op_type === 'hold') {
       const variant = editVariant(payload.variant_id)
       if (variant && !holdOf.has(op_id)) {
-        variant.holds = [...variant.holds, { ...payload, id: op_id, status: 'open', happened_at }]
+        variant.holds = [...variant.holds, { ...payload, place_id: payload.place_id ?? mainId, id: op_id, status: 'open', happened_at }]
         holdOf.set(op_id, variant.id)
       }
     } else if (op_type === 'close_hold') {
@@ -161,20 +172,24 @@ export function withOps(base, ops, photoQueue = []) {
       if (variant) variant.holds = variant.holds.filter((hold) => hold.id !== payload.hold_id)
     } else if (op_type === 'count_line') {
       const variant = editVariant(payload.variant_id)
-      if (variant) variant.needsCheck = false
+      if (variant) spotOf(variant, effects[0]?.place_id).needs_check = false
     }
-    for (const { variant_id, change } of effects) {
+    for (const { variant_id, place_id, change } of effects) {
       const variant = editVariant(variant_id)
-      if (variant) variant.on_hand += change
+      if (!variant || !change) continue
+      variant.on_hand += change
+      spotOf(variant, place_id).on_hand += change
     }
   }
   for (const item of touched.values()) finish(item)
   return items
 }
 
-/** The one word or number on a picture in the grid. */
-export function badge(item) {
+/** The one word or number on a picture in the grid. With a place, its count there. */
+export function badge(item, placeId = null) {
   if (item.variants.some((v) => v.status === 'check')) return { kind: 'check', text: 'Check count' }
+  if (placeId) return { kind: 'ok', text: `${item.variants.reduce((sum, v) => sum + countAt(v, placeId), 0)} here` }
+  if (item.one_of_a_kind) return item.total ? { kind: 'ok', text: 'One of a kind' } : { kind: 'sold_out', text: 'Sold' }
   if (item.total === 0) return { kind: 'sold_out', text: 'Sold out' }
   const low = item.variants.filter((v) => v.status !== 'ok').length
   if (low) return { kind: 'low', text: item.variants.length === 1 ? `Low, ${item.total} left` : `${item.total} left, ${low} low` }
@@ -193,7 +208,7 @@ export function search(items, text) {
   })
 }
 
-const KINDS = { sale: 'sale', void_sale: 'void', return: 'return', intake: 'intake', count_line: 'fix' }
+const KINDS = { sale: 'sale', void_sale: 'void', return: 'return', intake: 'intake', transfer: 'transfer', count_line: 'fix' }
 
 /**
  * One size's history, newest first: the server's moves, plus what this phone
@@ -211,6 +226,7 @@ export function history(moves, ops, variantId) {
         id: op.op_id,
         kind,
         change: effect.change,
+        place_id: effect.place_id,
         reason: op.payload.reason ?? null,
         ref_id: op.payload.sale_id ?? op.op_id,
         happened_at: op.happened_at,

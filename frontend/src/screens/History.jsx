@@ -9,6 +9,7 @@ import { Tag } from '../components/Tag.jsx'
 const NAMES = {
   opening: 'First count', intake: 'Restock', sale: 'Sold',
   void: 'Sale undone', return: 'Came back', fix: 'Count fixed',
+  transfer: 'Moved',
 }
 const NONE = []
 
@@ -33,7 +34,8 @@ export default function History({ item }) {
 }
 
 function Lines({ item, variant }) {
-  const { api, outbox, actions } = useShop()
+  const { api, outbox, actions, allPlaces } = useShop()
+  const placeName = (line) => allPlaces.length > 1 && allPlaces.find((place) => place.id === line.place_id)?.name
   const [moves, setMoves] = useState(null)
   const [error, setError] = useState(null)
   const sent = outbox.filter((op) => op.state === 'waiting').length
@@ -57,11 +59,11 @@ function Lines({ item, variant }) {
   const name = variant.code ?? `${item.name} ${variant.label}`
 
   const undo = async (line) => {
-    await actions.undoSale({ saleId: line.ref_id, variantId: variant.id, qty: line.still_out, name, reason: 'Made by mistake' })
+    await actions.undoSale({ saleId: line.ref_id, variantId: variant.id, qty: line.still_out, name, placeId: line.place_id, reason: 'Made by mistake' })
     say('Sale undone')
   }
   const takeBack = async (line) => {
-    await actions.takeBack({ saleId: line.ref_id, variantId: variant.id, qty: 1, name })
+    await actions.takeBack({ saleId: line.ref_id, variantId: variant.id, qty: 1, name, placeId: line.place_id })
     say(`1 ${name} is back in stock`)
   }
 
@@ -72,10 +74,11 @@ function Lines({ item, variant }) {
       {(moves || error) && !lines.length && <p className="hint">Nothing has happened to this size yet.</p>}
       <ul className="lines">
         {lines.map((line) => (
-          <li key={`${line.id} ${line.kind}`}>
+          <li key={`${line.id} ${line.kind} ${line.place_id}`}>
             <span className="change">{line.change > 0 ? `+${line.change}` : `−${-line.change}`}</span>
             <div>
-              <strong>{NAMES[line.kind]}</strong>
+              <strong>{NAMES[line.kind]}{line.kind === 'transfer' && (line.change > 0 ? ' in' : ' out')}</strong>
+              {placeName(line) && <small>{placeName(line)}</small>}
               <small>{when(line.happened_at)}{line.waiting ? ', not sent yet' : ''}</small>
               {line.reason && line.kind !== 'void' && <small>{line.reason}</small>}
               {line.kind === 'sale' && !line.undone && line.still_out > 0 && (

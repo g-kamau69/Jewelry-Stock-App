@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { lastSale } from '../lib/local.js'
 import { money, moneyText, readMoney } from '../lib/money.js'
+import { countAt, placeWith } from '../lib/places.js'
 import { useShop } from '../shop.js'
 import { ItemHead } from '../components/ItemHead.jsx'
 import { say } from '../components/Toast.jsx'
 import { Choice } from '../components/Choice.jsx'
 import { MoneyField, TextField } from '../components/fields.jsx'
 import { Notice } from '../components/Notice.jsx'
+import { PlaceChoice } from '../components/PlaceChoice.jsx'
 import { Stepper } from '../components/Stepper.jsx'
 
 export const PAYMENTS = { mpesa: 'M-Pesa', cash: 'Cash', other: 'Other' }
@@ -22,7 +24,8 @@ export function currentChannel(channels, last) {
 }
 
 export default function SellForm({ item, variant, onDone }) {
-  const { channels, actions } = useShop()
+  const { channels, places, here, actions } = useShop()
+  const [placeId, setPlaceId] = useState(() => placeWith(variant, places, here)?.id)
   const [last] = useState(lastSale.get)
   const [qty, setQty] = useState('1')
   const [price, setPrice] = useState(moneyText(variant.price))
@@ -49,9 +52,9 @@ export default function SellForm({ item, variant, onDone }) {
     const name = variant.code ?? `${item.name} ${variant.label}`
     lastSale.set({ channelId, used: { ...last.used, [channelId]: (last.used[channelId] ?? 0) + 1 } })
     const mpesaRef = (payment === 'mpesa' && code.trim().toUpperCase()) || null
-    const saleId = await actions.sell({ variant, name, qty: count, price: cents, channelId, payment, mpesaRef })
+    const saleId = await actions.sell({ variant, name, qty: count, price: cents, channelId, payment, mpesaRef, placeId })
     say(`Sold ${count} ${name}. ${variant.on_hand - count} left.`, () =>
-      actions.undoSale({ saleId, variantId: variant.id, qty: count, name }),
+      actions.undoSale({ saleId, variantId: variant.id, qty: count, name, placeId }),
     )
     onDone()
   }
@@ -64,6 +67,7 @@ export default function SellForm({ item, variant, onDone }) {
           {variant.reserved} of {variant.on_hand} {variant.reserved === 1 ? 'is' : 'are'} reserved for {variant.holds.map((h) => h.customer).join(', ')}.
         </Notice>
       )}
+      <PlaceChoice label="Taken from" value={placeId} onChange={setPlaceId} count={(id) => countAt(variant, id)} />
       <Stepper label="How many" value={qty} onChange={setQty} />
       <MoneyField label="Price for one" value={price} onChange={setPrice} hint={variant.price == null ? undefined : `Your price is ${money(variant.price)}`} />
       <Choice label="Where it was sold" options={(all ? active : short).map((c) => [c.id, c.name])} value={channelId} onChange={setChannelId}>

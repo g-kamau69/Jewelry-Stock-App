@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Plus, Star, X } from 'lucide-react'
+import { newId } from '../lib/actions.js'
 import { settings } from '../lib/local.js'
 import { readMoney, readGrams } from '../lib/money.js'
 import { MOST_PHOTOS } from '../lib/photos.js'
@@ -9,18 +10,20 @@ import { useDraft } from '../hooks/useDraft.js'
 import { useShop } from '../shop.js'
 import { PhotoButtons } from '../components/Photos.jsx'
 import { PhotoColour } from '../components/PhotoColour.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { PlaceChoice } from '../components/PlaceChoice.jsx'
 import { MoneyField, NumberField, TextField } from '../components/fields.jsx'
 import { Page } from '../components/Page.jsx'
 import { SureButton } from '../components/SureButton.jsx'
 import { Swatch } from '../components/Swatch.jsx'
 import { Tag } from '../components/Tag.jsx'
-import { DetailFields, readDetails, RecentLists, useRecent } from './itemFields.jsx'
+import { DetailFields, HOW_MANY, readDetails, RecentLists, useRecent } from './itemFields.jsx'
 import { useBlobUrls } from '../hooks/useBlobUrls.js'
 
-const EMPTY = { category_id: null, name: '', price_mode: 'piece', price: '', metal: '', kind: '', gender: null, weight_g: '', purity: '', colours: [], sizes: [] }
+const EMPTY = { category_id: null, name: '', price_mode: 'piece', price: '', metal: '', kind: '', gender: null, weight_g: '', purity: '', colours: [], sizes: [], only: false, one: { size: '', colour: '', cost: '' }, placeId: null }
 
 export default function AddItem({ savedId }) {
-  const { db, actions, isOwner, categories } = useShop()
+  const { db, actions, isOwner, categories, places, here } = useShop()
   const [draft, setDraft, ready] = useDraft(db, 'add', EMPTY)
   const [photos, setPhotos, photosReady] = useDraft(db, 'add-photos', [])
   const [errors, setErrors] = useState({})
@@ -50,10 +53,22 @@ export default function AddItem({ savedId }) {
       return { ...old, sizes, colours: (old.colours ?? []).filter((c) => !gone || c !== size.colour) }
     })
 
-  const save = async () => {
-    const { errors: wrong, fields } = readDetails(draft, categories)
+  // A draft from before these were here has none of them.
+  const only = draft.only ?? false
+  const one = draft.one ?? EMPTY.one
+  const placeId = places.find((place) => place.id === draft.placeId)?.id ?? here?.id ?? null
+
+  const readOne = (wrong) => {
+    const cost = readMoney(one.cost)
+    if (cost === undefined) wrong.one = 'Type the buying price like 650'
+    return [{
+      id: newId(), size: one.size.trim() || null, colour: one.colour.trim() || null,
+      low_level: 0, opening_count: 1, unit_cost_cents: cost,
+    }]
+  }
+  const readSizes = (wrong) => {
     if (!draft.sizes.length) wrong.sizes = 'Pick a size, or One size'
-    const variants = draft.sizes.map((s) => {
+    return draft.sizes.map((s) => {
       const line = {
         id: s.id,
         size: s.size.trim() || null,
@@ -68,6 +83,11 @@ export default function AddItem({ savedId }) {
       else if (Object.values(line).includes(undefined)) wrong[s.id] = 'Check the numbers for this size'
       return line
     })
+  }
+
+  const save = async () => {
+    const { errors: wrong, fields } = readDetails(draft, categories)
+    const variants = only ? readOne(wrong) : readSizes(wrong)
     setErrors(wrong)
     if (Object.keys(wrong).length) {
       setTimeout(() => document.querySelector('.page .error')?.scrollIntoView({ block: 'center' }))
@@ -75,9 +95,9 @@ export default function AddItem({ savedId }) {
     }
     setBusy(true)
     const id = await actions.addProduct({
-      product: { ...fields, variants },
+      product: { ...fields, one_of_a_kind: only, place_id: placeId, variants },
       // A colour that was picked and then taken off is gone from its photos too.
-      photos: photos.map((photo) => ({ ...photo, colour: colourIn(draft.colours ?? [], photo.colour) })),
+      photos: photos.map((photo) => ({ ...photo, colour: only ? null : colourIn(draft.colours ?? [], photo.colour) })),
     })
     go(`/add/saved/${id}`, { replace: true })
     setDraft(EMPTY)
@@ -91,35 +111,43 @@ export default function AddItem({ savedId }) {
       <RecentLists />
       <DraftPhotos photos={photos} onChange={setPhotos} />
       <DetailFields value={draft} onChange={change} errors={errors} />
+      <Choice label="How many you have of it" options={HOW_MANY} value={only} onChange={(value) => change({ only: value })} />
+      <PlaceChoice label="Where it is" value={placeId} onChange={(id) => change({ placeId: id })} />
 
-      <div className="field">
-        <span className="label">Sizes</span>
-        <div className="chips">
-          {['S', 'M', 'L', 'One size'].map((size) => (
-            <button type="button" className="chip" key={size} onClick={() => pickSize(size)}>
-              <Plus size={16} aria-hidden /> {size}
-            </button>
+      {only ? (
+        <OnlyOne value={one} error={errors.one} onChange={(fields) => change({ one: { ...one, ...fields } })} />
+      ) : (
+        <>
+          <div className="field">
+            <span className="label">Sizes</span>
+            <div className="chips">
+              {['S', 'M', 'L', 'One size'].map((size) => (
+                <button type="button" className="chip" key={size} onClick={() => pickSize(size)}>
+                  <Plus size={16} aria-hidden /> {size}
+                </button>
+              ))}
+              <button type="button" className="chip" onClick={() => pickSize('')}>
+                <Plus size={16} aria-hidden /> Other
+              </button>
+            </div>
+            {errors.sizes && <p className="error">{errors.sizes}</p>}
+          </div>
+          <ColourPicker picked={draft.colours ?? []} onPick={pickColour} />
+          <SortPhotos photos={photos} colours={draft.colours ?? []} onChange={setPhotos} />
+          {draft.sizes.map((size) => (
+            <SizeBox
+              key={size.id}
+              size={size}
+              first={isFirstOfSize(draft.sizes, size)}
+              onRename={(name) => setDraft((old) => ({ ...old, sizes: renameSize(old.sizes, size, name) }))}
+              byWeight={draft.price_mode === 'weight'}
+              error={errors[size.id]}
+              onChange={(fields) => changeSize(size.id, fields)}
+              onRemove={() => removeSize(size)}
+            />
           ))}
-          <button type="button" className="chip" onClick={() => pickSize('')}>
-            <Plus size={16} aria-hidden /> Other
-          </button>
-        </div>
-        {errors.sizes && <p className="error">{errors.sizes}</p>}
-      </div>
-      <ColourPicker picked={draft.colours ?? []} onPick={pickColour} />
-      <SortPhotos photos={photos} colours={draft.colours ?? []} onChange={setPhotos} />
-      {draft.sizes.map((size) => (
-        <SizeBox
-          key={size.id}
-          size={size}
-          first={isFirstOfSize(draft.sizes, size)}
-          onRename={(name) => setDraft((old) => ({ ...old, sizes: renameSize(old.sizes, size, name) }))}
-          byWeight={draft.price_mode === 'weight'}
-          error={errors[size.id]}
-          onChange={(fields) => changeSize(size.id, fields)}
-          onRemove={() => removeSize(size)}
-        />
-      ))}
+        </>
+      )}
 
       <button className="button button-wide" disabled={busy} onClick={save}>Save item</button>
       {started && (
@@ -137,6 +165,20 @@ export default function AddItem({ savedId }) {
       )}
       {!isOwner && <p className="hint">Only the owner can change it later, so check it first.</p>}
     </Page>
+  )
+}
+
+/** No counts to fill in: there is one, and it is here. */
+function OnlyOne({ value, error, onChange }) {
+  const set = (field) => (text) => onChange({ [field]: text })
+  return (
+    <>
+      <div className="pair">
+        <TextField label="Size (optional)" value={value.size} onChange={set('size')} maxLength={40} />
+        <TextField label="Colour (optional)" list="recent-colour" value={value.colour} onChange={set('colour')} maxLength={40} />
+      </div>
+      <MoneyField label="Buying price (optional)" value={value.cost} onChange={set('cost')} error={error} />
+    </>
   )
 }
 

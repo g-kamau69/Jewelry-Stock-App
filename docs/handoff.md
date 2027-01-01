@@ -102,6 +102,20 @@ The rules are in rules.md and the full design is in phase1-design.md. Also:
   with its colour and a link that runs out. An online shop needs pictures that
   stay, so it has to copy them, or they need a public place of their own.
 
+## Places: several shops and storage, added 2027-01-01
+- Product, inventory and stock move are three things. products and variants say
+  what a piece is, inventory says in which places a size is kept, and stock_moves
+  says what happened and where (migration 0009). In the code "shop" is the whole
+  business, and a shop or a storage room is a "place".
+- The number in a place is never saved. The view place_stock adds up the moves, and
+  variant_stock adds up the places.
+- Every shop has one main place. Something sent without a place goes there, so an
+  older phone app keeps working. With one place the app shows nothing about places.
+- Each device picks the place it works in, under More, Places.
+- needs_check is for each place, on inventory. The old column on variants is not
+  used any more and can go in a later migration.
+- A piece can be one of a kind: one size, a count of 1 at most, and never Low.
+
 ## Online
 - Security is described in security.md. On Render the list of addresses (/docs)
   is off; on this computer it works as before.
