@@ -1,5 +1,6 @@
 # Tells Render how to run the online version. In Render: New, Blueprint, then
-# pick this repository. It asks for the values marked "sync: false".
+# pick this repository and the main branch. It asks for the values marked
+# "sync: false".
 services:
   - type: web
     name: jewelry-stock
