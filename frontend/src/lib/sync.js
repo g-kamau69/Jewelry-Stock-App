@@ -7,6 +7,7 @@ import { ApiError, isNetwork } from './api.js'
 
 const BATCH = 50
 const RETRY = [5_000, 15_000, 60_000, 300_000]
+const MOST_CRASHES = 4 // the server fails on the same change this often before it is put aside
 const REGULAR = 300_000 // how often to look for changes from other phones
 const CLOCK_LIMIT = 10 * 60_000
 
@@ -56,9 +57,17 @@ export function createSync({ db, call, onLoggedOut, mayUpload = () => true, put 
         for (const op of ops) await send([op])
         return
       }
+      const [op] = ops
+      if (error.status === 500) {
+        // Usually the server's own trouble, and the next try works. The changes
+        // after this one wait too, because they can depend on it.
+        const crashes = (op.crashes ?? 0) + 1
+        await db.outbox.update(op.seq, { crashes })
+        if (crashes < MOST_CRASHES) throw error
+      }
       // If the server answers this, it is well, and the change is the problem.
       await call('GET', '/me')
-      await settle(ops, [{ op_id: ops[0].op_id, status: 'rejected', reason: error.message }])
+      await settle(ops, [{ op_id: op.op_id, status: 'rejected', reason: error.message }])
       return
     }
     checkClock(answer.server_time)
@@ -72,7 +81,7 @@ export function createSync({ db, call, onLoggedOut, mayUpload = () => true, put 
         const result = byId.get(op.op_id)
         if (!result) throw new ApiError(502, 'The server left out an answer')
         if (result.status === 'rejected') {
-          await db.problems.put({ ...op, reason: result.reason })
+          await db.problems.put({ ...op, crashes: 0, reason: result.reason })
           await db.outbox.delete(op.seq)
         } else {
           // Stays on top of the old counts until the new ones arrive.

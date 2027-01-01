@@ -176,7 +176,8 @@ export function withOps(base, ops, photoQueue = []) {
 export function badge(item) {
   if (item.variants.some((v) => v.status === 'check')) return { kind: 'check', text: 'Check count' }
   if (item.total === 0) return { kind: 'sold_out', text: 'Sold out' }
-  if (item.variants.some((v) => v.status !== 'ok')) return { kind: 'low', text: `Low ${item.total}` }
+  const low = item.variants.filter((v) => v.status !== 'ok').length
+  if (low) return { kind: 'low', text: item.variants.length === 1 ? `Low, ${item.total} left` : `${item.total} left, ${low} low` }
   return { kind: 'ok', text: `${item.total} left` }
 }
 
