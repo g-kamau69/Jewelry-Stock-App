@@ -1,0 +1,37 @@
+/* ---- The sales page and the spreadsheet ---- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tiles > div { padding: 14px 16px; border-radius: 14px; background: var(--mist); }
+.tiles dt { font-size: 0.875rem; color: var(--soft); }
+.tiles dd:nth-child(2) { font-size: 1.375rem; font-weight: 650; line-height: 1.35; }
+.tiles .hint { font-size: 0.8125rem; line-height: 1.35; }
+.sales-wait { height: 260px; aspect-ratio: auto; border-radius: 14px; }
+.sales .notice .text-button { color: inherit; text-decoration: underline; }
+.sales-lists { display: grid; gap: 28px; }
+.sales-lists section { display: grid; gap: 12px; align-content: start; }
+.chart-says { font-size: 0.9375rem; color: var(--soft); }
+.chart-says strong { color: var(--ink); }
+.chart { position: relative; height: 210px; padding: 18px 0 26px; }
+.chart-top, .chart-half { position: absolute; left: 0; right: 0; font-size: 0.75rem; color: var(--soft); border-bottom: 1px solid var(--line); pointer-events: none; line-height: 18px; }
+.chart-top { top: 0; }
+.chart-half { top: 83px; }
+.chart ul { position: relative; display: flex; gap: var(--gap); height: 100%; border-bottom: 1px solid var(--soft); }
+.chart li { position: relative; flex: 1; min-width: 0; }
+.chart button { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 100%; }
+.chart button span { width: 100%; max-width: 34px; border-radius: 4px 4px 0 0; background: var(--main); transition: opacity 0.2s; }
+.chart ul:has([data-on]) button:not([data-on]) span { opacity: 0.45; }
+.chart small { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 0.75rem; }
+summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--main); cursor: pointer; }
+.plain-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.plain-table :is(th, td) { padding: 8px 8px 8px 0; text-align: right; border-top: 1px solid var(--line); }
+.plain-table :is(th, td):first-child { text-align: left; }
+.plain-table th { font-size: 0.8125rem; color: var(--soft); }
+.best { margin: 0; padding: 0; list-style: none; }
+.best li + li { border-top: 1px solid var(--line); }
+.best button { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 8px 0; text-align: left; }
+.best .thumb { border-radius: 10px; }
+.best small { display: block; }
+.columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.columns label { display: grid; gap: 4px; font-size: 0.875rem; font-weight: 600; }
+select { width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: inherit; font: inherit; font-weight: 400; }
+.notice ul { margin-top: 6px; display: grid; gap: 4px; }
+.photo-buttons > .button { cursor: pointer; }

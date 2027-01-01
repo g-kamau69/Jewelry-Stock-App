@@ -7,7 +7,11 @@ import { back, go } from '../lib/router.js'
 import { useShop } from '../shop.js'
 import { Thumb } from '../components/Photos.jsx'
 import { say } from '../components/Toast.jsx'
-import { Empty, Left, Sheet, Swatch, Tag } from '../components/ui.jsx'
+import { Left } from '../components/Badge.jsx'
+import { Empty } from '../components/Empty.jsx'
+import { Sheet } from '../components/Sheet.jsx'
+import { Swatch } from '../components/Swatch.jsx'
+import { Tag } from '../components/Tag.jsx'
 import EditItem from './EditItem.jsx'
 import FixCount from './FixCount.jsx'
 import { GENDERS } from './itemFields.jsx'
@@ -96,13 +100,13 @@ function Overview({ item, here, isOwner }) {
 }
 
 function Gallery({ item }) {
-  const { call } = useShop()
+  const { api } = useShop()
   const [full, setFull] = useState({})
   // The big picture costs data, so it only comes when she asks for it.
   const enlarge = async (photo) => {
     if (photo.queued || full[photo.id]) return
     try {
-      const { photos } = await call('GET', `/products/${item.id}`)
+      const { photos } = await api.products.get(item.id)
       setFull(Object.fromEntries(photos.map((p) => [p.id, p.url])))
     } catch {
       say('The big photo needs a connection')

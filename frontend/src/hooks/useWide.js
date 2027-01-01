@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-// The same width and height as the laptop part of styles.css.
+// The same width and height as styles/laptop.css.
 const wide = window.matchMedia('(min-width: 900px) and (min-height: 500px)')
 
 const subscribe = (listener) => {

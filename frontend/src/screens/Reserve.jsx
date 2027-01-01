@@ -4,7 +4,12 @@ import { moment } from '../lib/dates.js'
 import { useShop } from '../shop.js'
 import { ItemHead } from '../components/ItemHead.jsx'
 import { say } from '../components/Toast.jsx'
-import { Choice, Notice, Stepper, SureButton, Swatch, TextField } from '../components/ui.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { TextField } from '../components/fields.jsx'
+import { Notice } from '../components/Notice.jsx'
+import { Stepper } from '../components/Stepper.jsx'
+import { SureButton } from '../components/SureButton.jsx'
+import { Swatch } from '../components/Swatch.jsx'
 
 const UNTIL = [[0, 'Today'], [1, 'Tomorrow'], [3, '3 days'], [7, '1 week'], [null, 'No limit']]
 

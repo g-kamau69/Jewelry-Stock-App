@@ -5,7 +5,8 @@ import { compareCodes, search } from '../lib/stock.js'
 import { useShop } from '../shop.js'
 import { PhotoFinder } from './PhotoFinder.jsx'
 import { Thumb } from './Photos.jsx'
-import { Swatch, Tag } from './ui.jsx'
+import { Swatch } from './Swatch.jsx'
+import { Tag } from './Tag.jsx'
 
 const PAGE = 12 // pictures are only fetched for what is on the screen
 
@@ -14,8 +15,8 @@ const PAGE = 12 // pictures are only fetched for what is on the screen
  * Invoice lines can later offer their matches in this list.
  */
 export function ItemPicker({ onPick, picked, start = '' }) {
-  const { items, categories, call, photoSearch } = useShop()
-  const [finder] = useState(() => createFinder(call))
+  const { items, categories, api, photoSearch } = useShop()
+  const [finder] = useState(() => createFinder(api))
   const [byPhoto, setByPhoto] = useState(false)
   const [text, setText] = useState(start)
   const [category, setCategory] = useState(null)

@@ -3,7 +3,8 @@ import { useMemo } from 'react'
 import { isWatch } from '../lib/importer.js'
 import { readGrams, readMoney } from '../lib/money.js'
 import { useShop } from '../shop.js'
-import { Choice, MoneyField, TextField } from '../components/ui.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { MoneyField, TextField } from '../components/fields.jsx'
 
 /** Colours, metals and purities she typed before, offered again. */
 export function useRecent() {

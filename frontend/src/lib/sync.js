@@ -3,7 +3,7 @@
 // The phone acts first and tells the server later. Every change carries an id
 // made here, so sending it twice is harmless.
 import { SERVER_TABLES, getMeta } from './db.js'
-import { ApiError, isNetwork } from './api.js'
+import { ApiError, isNetwork } from '../api/client.js'
 
 const BATCH = 50
 const RETRY = [5_000, 15_000, 60_000, 300_000]

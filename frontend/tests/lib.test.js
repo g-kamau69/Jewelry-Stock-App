@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, afterEach, describe, expect, it } from 'vitest'
-import { ApiError } from '../src/lib/api.js'
+import { ApiError } from '../src/api/client.js'
 import { createActions } from '../src/lib/actions.js'
 import { dropProblem, openDb, retryProblems, welcome } from '../src/lib/db.js'
 import { money, priceByWeight, readGrams, readMoney } from '../src/lib/money.js'

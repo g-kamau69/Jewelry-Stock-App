@@ -6,7 +6,7 @@ import { say } from './Toast.jsx'
 
 /** The small picture of an item. A plain box with the code until it is here. */
 export function Thumb({ photo, code, alt = '' }) {
-  const { db, call } = useShop()
+  const { db, api } = useShop()
   const [found, setFound] = useState({ id: null, url: null })
   const id = photo?.id
   const url = readyThumb(photo) ?? (found.id === id ? found.url : null)
@@ -15,7 +15,7 @@ export function Thumb({ photo, code, alt = '' }) {
   useEffect(() => {
     if (!photo || readyThumb(photo)) return
     let gone = false
-    thumbUrl(db, call, photo).then((address) => {
+    thumbUrl(db, api, photo).then((address) => {
       if (!gone) setFound({ id, url: address })
     })
     return () => {
@@ -23,7 +23,7 @@ export function Thumb({ photo, code, alt = '' }) {
     }
     // The object is new on every sync, but the picture is the same.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, link, db, call])
+  }, [id, link, db, api])
 
   if (url) return <img className="thumb" src={url} alt={alt} />
   return <span className="thumb thumb-none">{photo ? code : 'No photo'}</span>
