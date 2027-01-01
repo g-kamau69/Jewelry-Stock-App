@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Query, Response
 
 from app.auth import Anyone, Db, Owner
+from app.limits import FileTurn
 from app.schemas import (
     AlertsOut,
     CloseHoldIn,
@@ -33,6 +34,8 @@ from app.services.ops import run_op
 
 router = APIRouter()
 
+# Far enough both ways, and the days around them can still be counted.
+Day = Annotated[date, Query(ge=date(1900, 1, 1), le=date(2999, 12, 31))]
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -107,7 +110,7 @@ def pull(
     return sync.pull(db, actor, since)
 
 
-@router.get("/export.xlsx", response_class=Response, tags=["export"])
+@router.get("/export.xlsx", response_class=Response, tags=["export"], dependencies=[FileTurn])
 def export_excel(actor: Owner, db: Db):
     return Response(
         export.export(db, actor),
@@ -116,14 +119,14 @@ def export_excel(actor: Owner, db: Db):
     )
 
 
-@router.get("/reports/sales", tags=["reports"])
+@router.get("/reports/sales", tags=["reports"], dependencies=[FileTurn])
 def sales_report(
-    actor: Owner, db: Db, start: date | None = None, end: date | None = None
+    actor: Owner, db: Db, start: Day | None = None, end: Day | None = None
 ) -> ReportOut:
     return reports.sales_report(db, actor, start, end)
 
 
-@router.post("/import/read", tags=["import"])
+@router.post("/import/read", tags=["import"], dependencies=[FileTurn])
 def read_sheet(
     actor: Owner, data: Annotated[bytes, Body(media_type="application/octet-stream")]
 ) -> SheetOut:

@@ -4,6 +4,7 @@ A phone-first stock app for a small jewelry shop in Kenya. The owner
 photographs products; each product has variants with their own counts.
 
 Current state and next step: handoff.md.
+Security rules, for every change: security.md.
 Phase 1 design: phase1-design.md. The wider plan (plan.md) is not
 in the repo yet.
 
