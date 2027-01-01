@@ -73,6 +73,7 @@ class Siglip2:
     def __init__(self):
         import onnxruntime
 
+        onnxruntime.disable_telemetry_events()  # nothing about us goes to its makers
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = int(os.environ.get("AI_THREADS", "4"))
         # A little slower, but it needs less memory.
