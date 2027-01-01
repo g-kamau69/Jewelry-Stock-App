@@ -105,6 +105,7 @@ class Product(Synced, Base):
     purity: Mapped[str | None]
     kind: Mapped[str | None]
     gender: Mapped[str | None]
+    one_of_a_kind: Mapped[bool] = mapped_column(default=False)
     status: Mapped[str] = mapped_column(default="active")
     notes: Mapped[str | None]
 
@@ -123,6 +124,8 @@ class Variant(Synced, Base):
     weight_g_override: Mapped[Decimal | None]
     avg_cost_cents: Mapped[int | None] = mapped_column(BigInteger)
     is_default: Mapped[bool] = mapped_column(default=False)
+    # Not used any more: inventory has one for each place. It stays until no
+    # older server is running.
     needs_check: Mapped[bool] = mapped_column(default=False)
 
 
@@ -149,10 +152,43 @@ class Channel(Synced, Base):
     active: Mapped[bool] = mapped_column(default=True)
 
 
+class Place(Synced, Base):
+    __tablename__ = "places"
+
+    name: Mapped[str]
+    kind: Mapped[str]
+    is_main: Mapped[bool] = mapped_column(default=False)
+    active: Mapped[bool] = mapped_column(default=True)
+
+
+class Inventory(Base):
+    """A size is kept in this place. How many is the sum of its moves there."""
+
+    __tablename__ = "inventory"
+
+    shop_id: Mapped[UUID] = mapped_column(primary_key=True)
+    variant_id: Mapped[UUID] = mapped_column(primary_key=True)
+    place_id: Mapped[UUID] = mapped_column(primary_key=True)
+    needs_check: Mapped[bool] = mapped_column(default=False)
+    change_seq: Mapped[int] = mapped_column(BigInteger, server_default=FetchedValue())
+
+
+class Transfer(InShop, Base):
+    __tablename__ = "transfers"
+
+    from_place_id: Mapped[UUID]
+    to_place_id: Mapped[UUID]
+    note: Mapped[str | None]
+    user_id: Mapped[UUID]
+    device_id: Mapped[str | None]
+    happened_at: Mapped[datetime]
+
+
 class Hold(Synced, Base):
     __tablename__ = "holds"
 
     variant_id: Mapped[UUID]
+    place_id: Mapped[UUID]
     qty: Mapped[int]
     customer: Mapped[str]
     until: Mapped[datetime | None]
@@ -169,6 +205,7 @@ class Sale(InShop, Base):
     happened_at: Mapped[datetime]
     total_cents: Mapped[int] = mapped_column(BigInteger)
     channel_id: Mapped[UUID]
+    place_id: Mapped[UUID]
     payment_method: Mapped[str]
     mpesa_ref: Mapped[str | None]
     source_post: Mapped[str | None]
@@ -213,6 +250,7 @@ class StockMove(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     shop_id: Mapped[UUID]
     variant_id: Mapped[UUID]
+    place_id: Mapped[UUID]
     change: Mapped[int]
     kind: Mapped[str]
     reason: Mapped[str | None]
@@ -231,6 +269,7 @@ class StockCount(InShop, Base):
 
     scope: Mapped[str]
     category_id: Mapped[UUID | None]
+    place_id: Mapped[UUID]
     started_at: Mapped[datetime]
     finished_at: Mapped[datetime | None]
     user_id: Mapped[UUID]

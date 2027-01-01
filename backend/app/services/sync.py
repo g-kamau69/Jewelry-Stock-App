@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import ai
 from app.errors import Problem
-from app.models import Category, Channel, Hold, Photo, Product, Shop
+from app.models import Category, Channel, Hold, Photo, Place, Product, Shop
 from app.schemas import (
     AddVariantIn,
     CategoryOut,
@@ -21,6 +21,7 @@ from app.schemas import (
     IntakeIn,
     Op,
     OpResult,
+    PlaceOut,
     ProductEdit,
     ProductIn,
     ProductRow,
@@ -28,11 +29,12 @@ from app.schemas import (
     PushOut,
     ReturnIn,
     SaleIn,
+    TransferIn,
     VariantEdit,
     VoidIn,
     now,
 )
-from app.services import accounts, catalog, holds, look, sales
+from app.services import accounts, catalog, holds, look, places, sales
 from app.services.ops import Actor, run_op
 
 # op_type: (what does it, the shape of the payload, the id the payload must
@@ -48,6 +50,7 @@ OPS = {
     "hold": (holds.add_hold, HoldIn, None, False),
     "close_hold": (holds.close_hold, CloseHoldIn, "hold_id", False),
     "intake": (sales.add_intake, IntakeIn, None, False),
+    "transfer": (places.add_transfer, TransferIn, None, False),
     "start_count": (sales.start_count, CountIn, None, True),
     "count_line": (sales.count_line, CountLineIn, "count_id", True),
     "finish_count": (sales.finish_count, FinishIn, "count_id", True),
@@ -135,6 +138,7 @@ def pull(db: Session, actor: Actor, since: int) -> PullOut:
         shop=look.shop_out(db, actor.shop_id),
         categories=[CategoryOut.model_validate(row) for row in changed(Category)],
         channels=[ChannelOut.model_validate(row) for row in changed(Channel)],
+        places=[PlaceOut.model_validate(row) for row in changed(Place)],
         products=[ProductRow.model_validate(row) for row in changed(Product)],
         variants=catalog.variants_out(
             db, actor, catalog.changed_since(actor.shop_id, since)

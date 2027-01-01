@@ -21,10 +21,12 @@ export function openDb(shopId) {
     meta: 'key',
   })
   db.version(2).stores({ holds: 'id' }) // pieces reserved for a customer
+  // An older app got no places with its counts, so fetch everything once more.
+  db.version(3).stores({ places: 'id' }).upgrade((tx) => tx.table('meta').delete('since'))
   return db
 }
 
-export const SERVER_TABLES = ['categories', 'channels', 'products', 'variants', 'photos', 'holds']
+export const SERVER_TABLES = ['categories', 'channels', 'products', 'variants', 'photos', 'holds', 'places']
 
 export async function getMeta(db, key) {
   return (await db.meta.get(key))?.value

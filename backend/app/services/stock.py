@@ -3,21 +3,28 @@ from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import case, column, func, or_, select, table
+from sqlalchemy import Uuid, any_, case, cast, column, func, or_, select, table
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.orm import Session
 
 from app.errors import not_found
-from app.models import CountLine, Product, StockMove, Variant
-from app.schemas import Action, AlertLine, AlertsOut, CountOut
+from app.models import CountLine, Inventory, Product, StockCount, StockMove, Variant
+from app.schemas import Action, AlertLine, AlertsOut, CountOut, PlaceCount
 from app.services.ops import Actor
 
-# The view from the migrations: the count of every variant.
+# Views from the migrations: the count of every variant, in all places together
+# and in each place.
 variant_stock = table(
-    "variant_stock", column("variant_id"), column("shop_id"), column("on_hand")
+    "variant_stock", column("variant_id"), column("shop_id"), column("on_hand"),
+    column("needs_check"),
+)
+place_stock = table(
+    "place_stock", column("variant_id"), column("shop_id"), column("place_id"),
+    column("on_hand"), column("needs_check"),
 )
 
 STATUS = case(
-    (or_(Variant.needs_check, variant_stock.c.on_hand < 0), "check"),
+    (variant_stock.c.needs_check, "check"),
     (variant_stock.c.on_hand == 0, "sold_out"),
     (variant_stock.c.on_hand <= Variant.low_level, "low"),
     else_="ok",
@@ -47,14 +54,41 @@ def get_variant(db: Session, shop_id: UUID, variant_id: UUID) -> Variant:
 
 
 def on_hand(
-    db: Session, variant: Variant, until: datetime | None = None
+    db: Session,
+    variant: Variant,
+    place_id: UUID | None = None,
+    until: datetime | None = None,
 ) -> int:
+    """In one place, or in all of them together."""
     query = select(func.coalesce(func.sum(StockMove.change), 0)).where(
         StockMove.shop_id == variant.shop_id, StockMove.variant_id == variant.id
     )
+    if place_id is not None:
+        query = query.where(StockMove.place_id == place_id)
     if until is not None:
         query = query.where(StockMove.happened_at <= until)
     return db.scalar(query)
+
+
+def count_by_place(
+    db: Session, shop_id: UUID, variant_ids: Iterable[UUID]
+) -> dict[UUID, list[PlaceCount]]:
+    """How many of each variant are in each of its places."""
+    # One array, because a long list of separate values has a limit.
+    wanted = cast(list(variant_ids), ARRAY(Uuid))
+    query = (
+        select(place_stock)
+        .where(place_stock.c.shop_id == shop_id, place_stock.c.variant_id == any_(wanted))
+        .order_by(place_stock.c.place_id)
+    )
+    found: dict[UUID, list[PlaceCount]] = {}
+    for row in db.execute(query):
+        found.setdefault(row.variant_id, []).append(
+            PlaceCount(
+                place_id=row.place_id, on_hand=row.on_hand, needs_check=row.needs_check
+            )
+        )
+    return found
 
 
 def counts(db: Session, shop_id: UUID, variant_ids: Iterable[UUID]) -> list[CountOut]:
@@ -70,6 +104,7 @@ def add_move(
     db: Session,
     actor: Actor,
     variant: Variant,
+    place_id: UUID,
     kind: str,
     change: int,
     action: Action,
@@ -81,6 +116,7 @@ def add_move(
     move = StockMove(
         shop_id=actor.shop_id,
         variant_id=variant.id,
+        place_id=place_id,
         kind=kind,
         change=change,
         reason=reason,
@@ -96,19 +132,46 @@ def add_move(
     return move
 
 
-def flag_if_counted_since(db: Session, variant: Variant, when: datetime) -> None:
-    """Ask for a new count if this variant was counted at or after `when`.
+def set_check(db: Session, variant: Variant, place_id: UUID, needed: bool) -> None:
+    """Ask for a new count of this variant in this place, or say it is fine."""
+    row = insert(Inventory).values(
+        shop_id=variant.shop_id,
+        variant_id=variant.id,
+        place_id=place_id,
+        needs_check=needed,
+    )
+    db.execute(
+        row.on_conflict_do_update(
+            index_elements=["shop_id", "variant_id", "place_id"],
+            set_={"needs_check": needed},
+            where=Inventory.needs_check != needed,
+        )
+    )
+
+
+def flag_if_counted_since(
+    db: Session, variant: Variant, place_id: UUID, when: datetime
+) -> None:
+    """Ask for a new count if this variant was counted here at or after `when`.
 
     Nobody can know if that count already included the change, so the count is
     left alone and the owner checks it.
     """
     last = db.scalar(
-        select(func.max(CountLine.happened_at)).where(
-            CountLine.shop_id == variant.shop_id, CountLine.variant_id == variant.id
+        select(func.max(CountLine.happened_at))
+        .join(
+            StockCount,
+            (StockCount.id == CountLine.count_id)
+            & (StockCount.shop_id == CountLine.shop_id),
+        )
+        .where(
+            CountLine.shop_id == variant.shop_id,
+            CountLine.variant_id == variant.id,
+            StockCount.place_id == place_id,
         )
     )
     if last is not None and when <= last:
-        variant.needs_check = True
+        set_check(db, variant, place_id, True)
 
 
 def list_moves(db: Session, shop_id: UUID, variant_id: UUID) -> list[StockMove]:

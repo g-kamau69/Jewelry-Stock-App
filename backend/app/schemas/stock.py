@@ -16,6 +16,7 @@ class IntakeLineIn(BaseModel):
 
 
 class IntakeIn(Action):
+    place_id: UUID | None = None  # left out: the main place
     supplier: Name | None = None
     note: Note | None = None
     lines: list[IntakeLineIn] = Field(min_length=1, max_length=500)
@@ -27,6 +28,7 @@ class IntakeOut(BaseModel):
 
 
 class CountIn(Action):
+    place_id: UUID | None = None  # left out: the main place
     category_id: UUID | None = None  # left out: count everything
 
 
@@ -59,6 +61,7 @@ class MoveOut(Out):
     """One line of an item's history. Buying prices are left out."""
 
     id: UUID
+    place_id: UUID
     kind: str
     change: int
     reason: str | None

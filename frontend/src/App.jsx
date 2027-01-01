@@ -12,7 +12,8 @@ import { createFinder } from './lib/find.js'
 import { useWide } from './hooks/useWide.js'
 import { useLeaving } from './lib/leaving.js'
 import { keepLook } from './lib/look.js'
-import { deviceId, mayUpload, session } from './lib/local.js'
+import { deviceId, mayUpload, session, settings } from './lib/local.js'
+import { inUse, mainOf, placeHere } from './lib/places.js'
 import { go, useRoute } from './lib/router.js'
 import { serverStock, withOps } from './lib/stock.js'
 import { createSync } from './lib/sync.js'
@@ -24,6 +25,7 @@ import Items from './screens/Items.jsx'
 import ItemSheet from './screens/ItemSheet.jsx'
 import AddItem from './screens/AddItem.jsx'
 import Restock from './screens/Restock.jsx'
+import MoveStock from './screens/MoveStock.jsx'
 import ImportPieces from './screens/ImportPieces.jsx'
 import FindByPhoto from './screens/FindByPhoto.jsx'
 import QuickCount from './screens/QuickCount.jsx'
@@ -103,22 +105,27 @@ function OpenShop({ user, shop }) {
   const photos = useTable(db, 'photos')
   const photoQueue = useTable(db, 'photoQueue')
   const holds = useTable(db, 'holds')
+  const places = useTable(db, 'places')
   const outbox = useTable(db, 'outbox')
   const problems = useTable(db, 'problems')
   const photoSearch = useLiveQuery(() => getMeta(db, 'photo_search'), [db])
   const since = useLiveQuery(async () => (await getMeta(db, 'last_sync')) ?? 0, [db])
 
+  const { placeId } = settings.use()
+  const mainId = mainOf(places ?? NONE)?.id ?? null
+  const here = placeHere(places ?? NONE, placeId)
+
   // A sale only changes the outbox, so only the second step runs again.
   const base = useMemo(
     () =>
-      products && variants && photos && photoQueue && holds
-        ? serverStock({ products, variants, photos, photoQueue, holds })
+      products && variants && photos && photoQueue && holds && places
+        ? serverStock({ products, variants, photos, photoQueue, holds, mainId })
         : null,
-    [products, variants, photos, photoQueue, holds],
+    [products, variants, photos, photoQueue, holds, places, mainId],
   )
   const items = useMemo(
-    () => (base && outbox ? withOps(base, outbox, photoQueue) : null),
-    [base, outbox, photoQueue],
+    () => (base && outbox ? withOps(base, outbox, photoQueue, mainId) : null),
+    [base, outbox, photoQueue, mainId],
   )
 
   const actions = useMemo(
@@ -127,10 +134,11 @@ function OpenShop({ user, shop }) {
         db,
         user,
         deviceId: deviceId(),
+        hereId: () => here?.id ?? null,
         poke: () => sync?.run(),
         onFail: () => say('Not saved. This device may be full. Free some space and try again.'),
       }),
-    [db, user, sync],
+    [db, user, sync, here?.id],
   )
 
   const value = {
@@ -144,6 +152,9 @@ function OpenShop({ user, shop }) {
     channels: [...(channels ?? NONE)].sort(
       (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
     ),
+    places: inUse(places ?? NONE), // the main one first
+    allPlaces: [...(places ?? NONE)].sort((a, b) => b.is_main - a.is_main || a.name.localeCompare(b.name)),
+    here, // the place this device works in
     outbox: outbox ?? NONE,
     waiting: (outbox ?? NONE).filter((op) => op.state === 'waiting').length,
     photoQueue: photoQueue ?? NONE,
@@ -170,6 +181,7 @@ function Screens({ problems, isOwner }) {
         {tab === 'items' && <OpenItem path={rest.join('/')} />}
         {tab === 'add' && <AddItem savedId={rest[1]} />}
         {tab === 'restock' && <Restock key={rest[0] ?? ''} itemId={rest[0]} />}
+        {tab === 'move' && <MoveStock key={rest[0] ?? ''} itemId={rest[0]} />}
         {tab === 'find' && <FindByPhoto />}
         {tab === 'count' && <QuickCount />}
         {tab === 'sales' && <Sales />}
@@ -216,7 +228,7 @@ function Tabs({ tab, problems, isOwner }) {
   // A laptop has room for the sales page. On a phone it is under More.
   const withSales = useWide() && isOwner
   const tabs = withSales ? [...TABS.slice(0, 3), SALES, TABS[3]] : TABS
-  const under = { find: 'items', count: 'more', import: 'more', sales: withSales ? 'sales' : 'more' }
+  const under = { find: 'items', count: 'more', move: 'more', import: 'more', sales: withSales ? 'sales' : 'more' }
   const at = tabs.findIndex(([id]) => id === (under[tab] ?? tab))
   return (
     <nav className="tabs">

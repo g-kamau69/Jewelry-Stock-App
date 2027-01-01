@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { countAt } from '../lib/places.js'
 import { useShop } from '../shop.js'
 import { ItemHead } from '../components/ItemHead.jsx'
 import { say } from '../components/Toast.jsx'
 import { Choice } from '../components/Choice.jsx'
+import { PlaceChoice } from '../components/PlaceChoice.jsx'
 import { NumberField, TextField } from '../components/fields.jsx'
 
 const REASONS = ['Missed sale', 'Lost or stolen', 'Damaged', 'Given away', 'Found extra', 'Typing mistake', 'Other']
@@ -37,13 +39,16 @@ export function DifferentForm({ expected, onSave, button = 'Save count' }) {
 }
 
 export default function FixCount({ item, onDone }) {
-  const { actions } = useShop()
+  const { actions, here } = useShop()
+  const [placeId, setPlaceId] = useState(here?.id)
   const [id, setId] = useState(item.variants.length === 1 ? item.variants[0].id : null)
   const variant = item.variants.find((v) => v.id === id)
 
+  const says = variant && countAt(variant, placeId)
+
   const save = async (counted, reason) => {
     const name = variant.code ?? item.name
-    await actions.fixCount({ categoryId: item.category_id, variant, name, expected: variant.on_hand, counted, reason })
+    await actions.fixCount({ categoryId: item.category_id, variant, name, expected: says, counted, reason, placeId })
     say(`${name} is now ${counted}`)
     onDone()
   }
@@ -56,8 +61,9 @@ export default function FixCount({ item, onDone }) {
       )}
       {variant && (
         <>
-          <p className="app-says">The app says <strong>{variant.on_hand}</strong></p>
-          <DifferentForm key={variant.id} expected={variant.on_hand} onSave={save} />
+          <PlaceChoice label="Where" value={placeId} onChange={setPlaceId} />
+          <p className="app-says">The app says <strong>{says}</strong></p>
+          <DifferentForm key={`${variant.id} ${placeId}`} expected={says} onSave={save} />
         </>
       )}
     </>

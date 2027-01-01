@@ -29,7 +29,7 @@ export function stored(key, fallback) {
 }
 
 export const session = stored('session', { token: null, user: null, shop: null })
-export const settings = stored('settings', { wifiOnly: false, lowLevel: 1, view: 'list' })
+export const settings = stored('settings', { wifiOnly: false, lowLevel: 1, view: 'list', placeId: null })
 export const lastSale = stored('last-sale', { channelId: null, used: {} })
 
 export function deviceId() {

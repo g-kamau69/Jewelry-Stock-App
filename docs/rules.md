@@ -23,6 +23,9 @@ in the repo yet.
 - A count is never edited directly. Every change is a row in stock_moves.
   The count is the sum of moves. Stock moves are never updated or deleted.
   Mistakes are fixed with a new move (void, return or fix).
+- A move also says in which place it happened. The count of a place is the sum
+  of the moves there. Moving stock to another place is two moves, one out and one
+  in, so the total stays the same.
 - A fix move always has a reason.
 - Every table has shop_id, and every query filters by it.
 - Save unit_cost on sale_items at the moment of sale, so old profit never

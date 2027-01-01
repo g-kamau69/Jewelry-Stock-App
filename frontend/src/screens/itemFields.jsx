@@ -33,6 +33,8 @@ export function RecentLists() {
   ))
 }
 
+export const HOW_MANY = [[false, 'Several the same'], [true, 'One of a kind']]
+
 export const GENDERS = { women: 'Women', men: 'Men', unisex: 'Unisex' }
 
 /** Category, name and price. Weight and purity are only ever typed by hand. */

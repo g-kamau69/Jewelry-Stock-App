@@ -8,10 +8,12 @@ import { useShop } from '../shop.js'
 import { PhotoButtons, Thumb } from '../components/Photos.jsx'
 import { PhotoColour } from '../components/PhotoColour.jsx'
 import { say } from '../components/Toast.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { PlaceChoice } from '../components/PlaceChoice.jsx'
 import { MoneyField, NumberField, TextField } from '../components/fields.jsx'
 import { SureButton } from '../components/SureButton.jsx'
 import { Tag } from '../components/Tag.jsx'
-import { DetailFields, readDetails, RecentLists } from './itemFields.jsx'
+import { DetailFields, HOW_MANY, readDetails, RecentLists } from './itemFields.jsx'
 
 const text = (value) => value ?? ''
 const grams = (value) => (value == null ? '' : String(Number(value)))
@@ -55,6 +57,7 @@ export default function EditItem({ item, onDone }) {
   const [first] = useState(() => ({ details: detailsOf(item), sizes: item.variants.map(sizeOf) }))
   const [details, setDetails] = useState(first.details)
   const [sizes, setSizes] = useState(first.sizes)
+  const [only, setOnly] = useState(Boolean(item.one_of_a_kind))
   const [errors, setErrors] = useState({})
 
   const save = async () => {
@@ -72,6 +75,7 @@ export default function EditItem({ item, onDone }) {
       delete changed.weight_g
       delete changed.purity
     }
+    if (only !== Boolean(item.one_of_a_kind)) changed.one_of_a_kind = only
     if (Object.keys(changed).length) await actions.editProduct(item.id, name, changed)
     for (const [i, { id, fields }] of read.entries()) {
       const changed = changes(readSize(first.sizes[i]), fields)
@@ -100,6 +104,9 @@ export default function EditItem({ item, onDone }) {
       </div>
       <EditPhotos item={item} />
       <DetailFields value={details} onChange={(more) => setDetails((old) => ({ ...old, ...more }))} errors={errors} />
+      {(item.one_of_a_kind || (item.variants.length === 1 && item.total <= 1)) && (
+        <Choice label="How many you have of it" options={HOW_MANY} value={only} onChange={setOnly} />
+      )}
       {sizes.map((size) => {
         const variant = item.variants.find((v) => v.id === size.id)
         const set = (field) => (value) => setSizes((old) => old.map((s) => (s.id === size.id ? { ...s, [field]: value } : s)))
@@ -112,7 +119,7 @@ export default function EditItem({ item, onDone }) {
             </div>
             <div className="pair">
               <MoneyField label="Selling price" placeholder="Same as above" value={size.price} onChange={set('price')} />
-              <NumberField label="Show Low at" value={size.low} onChange={set('low')} />
+              {!only && <NumberField label="Show Low at" value={size.low} onChange={set('low')} />}
             </div>
             {details.price_mode === 'weight' && <TextField label="Grams, if different" inputMode="decimal" value={size.grams} onChange={set('grams')} />}
             {variant?.avg_cost_cents != null && <p className="hint">Average buying price: {money(variant.avg_cost_cents)}</p>}
@@ -121,7 +128,7 @@ export default function EditItem({ item, onDone }) {
         )
       })}
       <button className="button button-wide" onClick={save}>Save changes</button>
-      <AddSize item={item} />
+      {!item.one_of_a_kind && <AddSize item={item} />}
       {item.status === 'archived' ? (
         <button className="button button-quiet button-wide" onClick={() => setStatus('active')}>Bring back to items</button>
       ) : (
@@ -193,7 +200,8 @@ function EditPhotos({ item }) {
 const BLANK = { size: '', colour: '', count: '', price: '', cost: '' }
 
 function AddSize({ item }) {
-  const { actions } = useShop()
+  const { actions, here } = useShop()
+  const [placeId, setPlaceId] = useState(here?.id)
   const [open, setOpen] = useState(false)
   const [size, setSize] = useState(BLANK)
   const [error, setError] = useState(null)
@@ -210,6 +218,7 @@ function AddSize({ item }) {
     await actions.addVariant(item.id, item.code ?? item.name, {
       ...kind, price_cents, unit_cost_cents,
       opening_count: Number(size.count) || 0,
+      place_id: placeId,
       low_level: settings.get().lowLevel,
     })
     say(`${labelOf(kind)} added`)
@@ -224,6 +233,7 @@ function AddSize({ item }) {
         <TextField label="Colour" list="recent-colour" value={size.colour} onChange={set('colour')} maxLength={40} />
       </div>
       <NumberField label="How many now" placeholder="0" value={size.count} onChange={set('count')} />
+      <PlaceChoice label="Where they are" value={placeId} onChange={setPlaceId} />
       <div className="pair">
         <MoneyField label="Selling price" placeholder="Same as above" value={size.price} onChange={set('price')} />
         <MoneyField label="Buying price" placeholder="Optional" value={size.cost} onChange={set('cost')} />

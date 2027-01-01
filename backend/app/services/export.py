@@ -6,10 +6,21 @@ import xlsxwriter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Category, Channel, Hold, Product, Sale, SaleItem, StockMove, User, Variant
+from app.models import (
+    Category,
+    Channel,
+    Hold,
+    Place,
+    Product,
+    Sale,
+    SaleItem,
+    StockMove,
+    User,
+    Variant,
+)
 from app.services.catalog import selling_price
 from app.services.ops import Actor
-from app.services.stock import variants_with_stock
+from app.services.stock import place_stock, variants_with_stock
 
 KENYA = timezone(timedelta(hours=3))
 
@@ -53,6 +64,10 @@ def export(db: Session, actor: Actor) -> bytes:
         row.id: row.name
         for row in db.scalars(select(Channel).where(Channel.shop_id == shop_id))
     }
+    places = {
+        row.id: row.name
+        for row in db.scalars(select(Place).where(Place.shop_id == shop_id))
+    }
     people = {
         row.id: row.name for row in db.scalars(select(User).where(User.shop_id == shop_id))
     }
@@ -64,16 +79,17 @@ def export(db: Session, actor: Actor) -> bytes:
     }
     variants = list(db.execute(variants_with_stock(shop_id).order_by(Variant.code)))
     codes = {variant.id: variant.code for variant, _, _ in variants}
+    names = {v.id: (products[v.product_id].name, v.label) for v, _, _ in variants}
 
     sheet(
         "Products",
         ["Code", "Name", "Category", "Price by", "Price (KSh)", "Metal",
-         "Weight (g)", "Purity", "Type", "Gender", "Status", "Notes"],
+         "Weight (g)", "Purity", "Type", "Gender", "Status", "Notes", "One of a kind"],
         (
             [p.code, p.name, categories[p.category_id], p.price_mode,
              shillings(p.price_cents), p.metal,
              None if p.weight_g is None else float(p.weight_g), p.purity, p.kind, p.gender, p.status,
-             p.notes]
+             p.notes, "Yes" if p.one_of_a_kind else None]
             for p in products.values()
         ),
     )
@@ -90,15 +106,29 @@ def export(db: Session, actor: Actor) -> bytes:
         ),
     )
     sheet(
+        "Places",
+        ["Code", "Product", "Label", "Place", "Count"],
+        sorted(
+            [codes[row.variant_id], names[row.variant_id][0], names[row.variant_id][1],
+             places[row.place_id], row.on_hand]
+            for row in db.execute(
+                select(place_stock).where(
+                    place_stock.c.shop_id == shop_id, place_stock.c.on_hand != 0
+                )
+            )
+        ),
+    )
+    sheet(
         "Sales",
         ["When", "Item", "Pieces", "Price each (KSh)", "Total (KSh)",
          "Buying price each (KSh)", "Channel", "Payment", "M-Pesa code", "Status",
-         "Undo reason", "Sold by", "Sale id"],
+         "Undo reason", "Sold by", "Sale id", "Place"],
         (
             [local(s.happened_at), codes[i.variant_id], i.qty,
              shillings(i.unit_price_cents), shillings(i.qty * i.unit_price_cents),
              shillings(i.unit_cost_cents), channels[s.channel_id], s.payment_method,
-             s.mpesa_ref, s.status, s.void_reason, people[s.user_id], str(s.id)]
+             s.mpesa_ref, s.status, s.void_reason, people[s.user_id], str(s.id),
+             places[s.place_id]]
             for s, i in db.execute(
                 select(Sale, SaleItem)
                 .join(
@@ -112,10 +142,10 @@ def export(db: Session, actor: Actor) -> bytes:
     )
     sheet(
         "Reserved",
-        ["Since", "Item", "Pieces", "Customer", "Until", "By"],
+        ["Since", "Item", "Pieces", "Customer", "Until", "By", "Place"],
         (
             [local(h.happened_at), codes[h.variant_id], h.qty, h.customer,
-             h.until and local(h.until), people[h.user_id]]
+             h.until and local(h.until), people[h.user_id], places[h.place_id]]
             for h in db.scalars(
                 select(Hold)
                 .where(Hold.shop_id == shop_id, Hold.status == "open")
@@ -125,10 +155,10 @@ def export(db: Session, actor: Actor) -> bytes:
     )
     sheet(
         "Moves",
-        ["When", "Item", "Change", "Kind", "Reason", "By", "Reached server"],
+        ["When", "Item", "Change", "Kind", "Reason", "By", "Reached server", "Place"],
         (
             [local(m.happened_at), codes[m.variant_id], m.change, m.kind, m.reason,
-             people[m.user_id], local(m.received_at)]
+             people[m.user_id], local(m.received_at), places[m.place_id]]
             for m in db.scalars(
                 select(StockMove)
                 .where(StockMove.shop_id == shop_id)

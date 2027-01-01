@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.errors import Problem
-from app.models import Channel, Product, Sale, SaleItem, StockMove, Variant
+from app.models import Channel, Place, Product, Sale, SaleItem, StockMove, Variant
 from app.schemas import BestSeller, DayOut, NamedTotal, ReportOut, StockValue, now
 from app.services.catalog import selling_price
 from app.services.export import KENYA
@@ -56,7 +56,7 @@ def sales_report(db: Session, actor: Actor, start: date | None, end: date | None
 
     days = {start + timedelta(days=n): Total() for n in range((end - start).days + 1)}
     total, products = Total(), defaultdict(Total)
-    channels, payments = defaultdict(Total), defaultdict(Total)
+    channels, payments, places = defaultdict(Total), defaultdict(Total), defaultdict(Total)
     lines = (
         select(Sale, SaleItem, Variant.product_id)
         .join(SaleItem, (SaleItem.sale_id == Sale.id) & (SaleItem.shop_id == Sale.shop_id))
@@ -79,11 +79,15 @@ def sales_report(db: Session, actor: Actor, start: date | None, end: date | None
             products[product_id],
             channels[sale.channel_id],
             payments[sale.payment_method],
+            places[sale.place_id],
         ):
             part.add(qty, item.unit_price_cents, item.unit_cost_cents)
 
     names = dict(
         db.execute(select(Channel.id, Channel.name).where(Channel.shop_id == actor.shop_id)).all()
+    )
+    place_names = dict(
+        db.execute(select(Place.id, Place.name).where(Place.shop_id == actor.shop_id)).all()
     )
     best = sorted(products.items(), key=lambda pair: (-pair[1].pieces, -pair[1].cents))[:BEST]
 
@@ -111,6 +115,7 @@ def sales_report(db: Session, actor: Actor, start: date | None, end: date | None
         ],
         channels=by_money(channels, names.__getitem__),
         payments=by_money(payments, str),
+        places=by_money(places, place_names.__getitem__),
         stock=stock_value(db, actor.shop_id),
     )
 

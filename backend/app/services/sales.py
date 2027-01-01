@@ -36,12 +36,14 @@ from app.schemas import (
 from app.services import stock
 from app.services.catalog import find, selling_price
 from app.services.ops import Actor
+from app.services.places import pick_place
 
 # ---- Sales ------------------------------------------------------------------
 
 
 def add_sale(db: Session, actor: Actor, data: SaleIn) -> SaleOut:
     """Never refused for lack of stock: the count may go below zero."""
+    place_id = pick_place(db, actor.shop_id, data.place_id)
     lines = []
     for item in data.items:
         variant = stock.get_variant(db, actor.shop_id, item.variant_id)
@@ -58,6 +60,7 @@ def add_sale(db: Session, actor: Actor, data: SaleIn) -> SaleOut:
         happened_at=data.happened_at,
         total_cents=sum(qty * price for _, _, qty, price in lines),
         channel_id=pick_channel(db, actor.shop_id, data.channel_id),
+        place_id=place_id,
         payment_method=data.payment_method,
         mpesa_ref=data.mpesa_ref,
         user_id=actor.user_id,
@@ -77,12 +80,12 @@ def add_sale(db: Session, actor: Actor, data: SaleIn) -> SaleOut:
             )
         )
         stock.add_move(
-            db, actor, variant, "sale", -qty, data, "sale", sale.id,
+            db, actor, variant, place_id, "sale", -qty, data, "sale", sale.id,
             unit_cost_cents=variant.avg_cost_cents,
         )
-        stock.flag_if_counted_since(db, variant, data.happened_at)
+        stock.flag_if_counted_since(db, variant, place_id, data.happened_at)
         if product.status == "archived":
-            variant.needs_check = True
+            stock.set_check(db, variant, place_id, True)
     return sale_out(db, sale)
 
 
@@ -117,6 +120,7 @@ def sale_out(db: Session, sale: Sale) -> SaleOut:
         happened_at=sale.happened_at,
         total_cents=sale.total_cents,
         channel_id=sale.channel_id,
+        place_id=sale.place_id,
         payment_method=sale.payment_method,
         mpesa_ref=sale.mpesa_ref,
         status=sale.status,
@@ -153,10 +157,11 @@ def void_sale(db: Session, actor: Actor, sale_id: UUID, data: VoidIn) -> SaleOut
         if qty > 0:  # a returned piece is already back in stock
             variant = stock.get_variant(db, actor.shop_id, variant_id)
             stock.add_move(
-                db, actor, variant, "void", qty, data, "sale", sale.id, data.reason
+                db, actor, variant, sale.place_id, "void", qty, data, "sale", sale.id,
+                data.reason,
             )
             # A count made after the sale may already have put it right.
-            stock.flag_if_counted_since(db, variant, sale.happened_at)
+            stock.flag_if_counted_since(db, variant, sale.place_id, sale.happened_at)
     sale.status = "voided"
     sale.void_reason = data.reason
     return sale_out(db, sale)
@@ -166,6 +171,9 @@ def return_items(db: Session, actor: Actor, sale_id: UUID, data: ReturnIn) -> Sa
     sale = find(db, Sale, actor.shop_id, sale_id, "Sale")
     if sale.status == "voided":
         raise Problem(409, "This sale was undone, so nothing can come back")
+    place_id = sale.place_id
+    if data.place_id is not None:
+        place_id = pick_place(db, actor.shop_id, data.place_id)
     left = still_out(db, sale)
     asked = Counter()
     for item in data.items:
@@ -175,9 +183,10 @@ def return_items(db: Session, actor: Actor, sale_id: UUID, data: ReturnIn) -> Sa
         if qty > left[variant_id]:
             raise Problem(422, "Cannot return more than was sold")
         stock.add_move(
-            db, actor, variant, "return", qty, data, "sale", sale.id, data.reason
+            db, actor, variant, place_id, "return", qty, data, "sale", sale.id,
+            data.reason,
         )
-        stock.flag_if_counted_since(db, variant, data.happened_at)
+        stock.flag_if_counted_since(db, variant, place_id, data.happened_at)
     return sale_out(db, sale)
 
 
@@ -192,6 +201,7 @@ def new_average(on_hand: int, old: int | None, qty: int, price: int) -> int:
 
 
 def add_intake(db: Session, actor: Actor, data: IntakeIn) -> IntakeOut:
+    place_id = pick_place(db, actor.shop_id, data.place_id)
     intake = Intake(
         id=data.id,
         shop_id=actor.shop_id,
@@ -221,10 +231,13 @@ def add_intake(db: Session, actor: Actor, data: IntakeIn) -> IntakeOut:
             )
         )
         stock.add_move(
-            db, actor, variant, "intake", line.qty, data, "intake", intake.id,
+            db, actor, variant, place_id, "intake", line.qty, data, "intake", intake.id,
             unit_cost_cents=line.unit_cost_cents,
         )
-        stock.flag_if_counted_since(db, variant, data.happened_at)
+        stock.flag_if_counted_since(db, variant, place_id, data.happened_at)
+        product = find(db, Product, actor.shop_id, variant.product_id, "Product")
+        if product.one_of_a_kind and stock.on_hand(db, variant) > 1:
+            stock.set_check(db, variant, place_id, True)
     ids = [line.variant_id for line in data.lines]
     return IntakeOut(id=intake.id, counts=stock.counts(db, actor.shop_id, ids))
 
@@ -240,6 +253,7 @@ def start_count(db: Session, actor: Actor, data: CountIn) -> CountSessionOut:
         shop_id=actor.shop_id,
         scope="category" if data.category_id else "all",
         category_id=data.category_id,
+        place_id=pick_place(db, actor.shop_id, data.place_id),
         started_at=data.happened_at,
         user_id=actor.user_id,
     )
@@ -268,7 +282,7 @@ def count_out(db: Session, count: StockCount) -> CountSessionOut:
 def count_line(
     db: Session, actor: Actor, count_id: UUID, data: CountLineIn
 ) -> CountLineOut:
-    """Confirm or fix one variant.
+    """Confirm or fix one variant, in the place of this count.
 
     The fix is the difference the owner saw: counted minus expected. So a sale
     made after the count still takes its piece off, whichever arrives first.
@@ -281,15 +295,16 @@ def count_line(
         raise Problem(422, "A fix needs a reason")
 
     # If the phone's number was out of date, the owner should look again.
-    out_of_date = stock.on_hand(db, variant, data.happened_at) != data.expected
+    before = stock.on_hand(db, variant, count.place_id, data.happened_at)
+    out_of_date = before != data.expected
     move = None
     if data.counted != data.expected:
         move = stock.add_move(
-            db, actor, variant, "fix", data.counted - data.expected, data,
-            "count", count.id, data.reason,
+            db, actor, variant, count.place_id, "fix", data.counted - data.expected,
+            data, "count", count.id, data.reason,
         )
-    variant.needs_check = out_of_date
-    stock.flag_if_counted_since(db, variant, data.happened_at)
+    stock.set_check(db, variant, count.place_id, out_of_date)
+    stock.flag_if_counted_since(db, variant, count.place_id, data.happened_at)
     line = CountLine(
         shop_id=actor.shop_id,
         count_id=count.id,

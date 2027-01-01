@@ -55,7 +55,7 @@ def test_everything_else_needs_a_login(api):
         if path in open_to_all:
             continue
         for part in ["product_id", "variant_id", "sale_id", "count_id", "photo_id",
-                     "channel_id", "user_id", "picture_id"]:
+                     "channel_id", "user_id", "picture_id", "place_id"]:
             path = path.replace("{%s}" % part, str(uuid4()))
         for method in methods:
             assert api.request(method, path, json={}).status_code == 401, path

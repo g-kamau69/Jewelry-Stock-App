@@ -18,7 +18,7 @@ from conftest import alembic_config, connect, new_database
 
 
 def add_shop(db, phone):
-    """A shop with one user, category and product. They all share its id, which
+    """A shop with one user, category, product and place. They all share its id, which
     keeps the helpers below short."""
     shop = uuid4()
     db.execute("INSERT INTO shops (id, name) VALUES (%s, 'Test shop')", [shop])
@@ -36,6 +36,11 @@ def add_shop(db, phone):
         "INSERT INTO products (id, shop_id, code, name, category_id, price_mode) "
         "VALUES (%s, %s, 'NK-0001', 'Chain', %s, 'piece')",
         [shop, shop, shop],
+    )
+    db.execute(
+        "INSERT INTO places (id, shop_id, name, kind, is_main) "
+        "VALUES (%s, %s, 'Main shop', 'shop', true)",
+        [shop, shop],
     )
     return shop
 
@@ -102,6 +107,7 @@ class TestPart1Table:
             "id": ("uuid", True),
             "shop_id": ("uuid", True),
             "variant_id": ("uuid", True),
+            "place_id": ("uuid", True),
             "change": ("integer", True),
             "kind": ("text", True),
             "reason": ("text", False),
@@ -133,7 +139,7 @@ class TestPart1Table:
 
     def test_shop_must_exist(self, db, variant):
         with pytest.raises(errors.ForeignKeyViolation):
-            add_move(db, uuid4(), variant, "opening", 3)
+            add_move(db, uuid4(), variant, "opening", 3, place_id=uuid4())
 
     def test_variant_id_has_an_index(self, db):
         indexes = db.execute(

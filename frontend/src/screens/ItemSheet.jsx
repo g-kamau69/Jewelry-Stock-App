@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { Bookmark, ClipboardCheck, History as HistoryIcon, PackagePlus, Pencil } from 'lucide-react'
+import { ArrowLeftRight, Bookmark, ClipboardCheck, History as HistoryIcon, PackagePlus, Pencil } from 'lucide-react'
 import { photoColours, photosIn } from '../lib/colours.js'
 import { lastSale } from '../lib/local.js'
 import { buzz } from '../lib/native.js'
 import { money } from '../lib/money.js'
+import { countAt, freeAt, placeWith, spread } from '../lib/places.js'
 import { back, go } from '../lib/router.js'
 import { useShop } from '../shop.js'
 import { Thumb } from '../components/Photos.jsx'
@@ -51,7 +52,8 @@ export default function ItemSheet({ id, view, leaving }) {
 }
 
 function Overview({ item, here, isOwner }) {
-  const { channels } = useShop()
+  const { channels, places, here: place } = useShop()
+  const many = places.length > 1
   const last = lastSale.use()
   const channel = currentChannel(channels, last)
   return (
@@ -61,6 +63,7 @@ function Overview({ item, here, isOwner }) {
         <Tag code={item.code} />
         <h2>{item.name}</h2>
         {(item.kind || item.gender) && <p className="hint">{[item.kind, GENDERS[item.gender]].filter(Boolean).join(', ')}</p>}
+        {item.one_of_a_kind && <p className="hint">One of a kind</p>}
         {item.price_mode === 'weight' && (
           <p className="hint">{Number(item.weight_g)} g, {item.purity}, {money(item.price_cents)} a gram</p>
         )}
@@ -72,13 +75,20 @@ function Overview({ item, here, isOwner }) {
       </ul>
       <Reserved item={item} channel={channel} />
       <p className="hint">
-        One tap saves a sale as {channel?.name ?? 'Shop'}, {PAYMENTS.mpesa}. To change the
+        One tap saves a sale as {channel?.name ?? 'Shop'}, {PAYMENTS.mpesa}{many && `, from ${place.name}`}. To change the
         number, price or channel, tap the size or hold the button.
       </p>
       <div className="sheet-actions">
-        <button className="button button-quiet" onClick={() => go(`/restock/${item.id}`)}>
-          <PackagePlus size={20} aria-hidden /> Restock
-        </button>
+        {!(item.one_of_a_kind && item.total > 0) && (
+          <button className="button button-quiet" onClick={() => go(`/restock/${item.id}`)}>
+            <PackagePlus size={20} aria-hidden /> Restock
+          </button>
+        )}
+        {many && (
+          <button className="button button-quiet" onClick={() => go(`/move/${item.id}`)}>
+            <ArrowLeftRight size={20} aria-hidden /> Move
+          </button>
+        )}
         <button className="button button-quiet" onClick={() => go(`${here}/reserve`)}>
           <Bookmark size={20} aria-hidden /> Reserve
         </button>
@@ -143,7 +153,8 @@ function Gallery({ item }) {
 const HOLD = 500
 
 function SizeRow({ item, variant, channel, here }) {
-  const { actions } = useShop()
+  const { actions, places, here: place } = useShop()
+  const many = places.length > 1
   const [locked, setLocked] = useState(false)
   const hold = useRef(null)
   const held = useRef(false)
@@ -152,7 +163,11 @@ function SizeRow({ item, variant, channel, here }) {
 
   const sell = async () => {
     if (held.current || locked) return
-    if (variant.reserved > 0 && variant.on_hand <= variant.reserved) {
+    if (many && placeWith(variant, places, place) !== place) {
+      say(`None at ${place.name}. Pick where it is from.`)
+      return openForm()
+    }
+    if (variant.reserved > 0 && freeAt(variant, place?.id) <= 0) {
       say('This one is reserved. Check before you sell it.')
       return openForm()
     }
@@ -162,10 +177,11 @@ function SizeRow({ item, variant, channel, here }) {
     }
     setLocked(true) // stops a double tap
     setTimeout(() => setLocked(false), 1000)
-    const saleId = await actions.sell({ variant, name, price: variant.price, channelId: channel?.id ?? null })
+    const saleId = await actions.sell({ variant, name, price: variant.price, channelId: channel?.id ?? null, placeId: place?.id })
     buzz('done')
-    say(`Sold 1 ${name}. ${variant.on_hand - 1} left.`, () =>
-      actions.undoSale({ saleId, variantId: variant.id, qty: 1, name }),
+    const left = many ? `${countAt(variant, place.id) - 1} left at ${place.name}` : `${variant.on_hand - 1} left`
+    say(`Sold 1 ${name}. ${left}.`, () =>
+      actions.undoSale({ saleId, variantId: variant.id, qty: 1, name, placeId: place?.id }),
     )
   }
 
@@ -176,6 +192,9 @@ function SizeRow({ item, variant, channel, here }) {
         <strong><Swatch colour={variant.colour} />{variant.label}</strong>
         <span>{money(variant.price)}</span>
         <Left key={`${variant.status} ${variant.on_hand}`} variant={variant} />
+        {many && variant.on_hand !== 0 && (
+          <small className="spread">{spread(variant, places).map(([name, count]) => `${name} ${count}`).join(', ')}</small>
+        )}
       </button>
       <button
         className={`button sell${variant.on_hand > 0 ? '' : ' button-quiet'}`}

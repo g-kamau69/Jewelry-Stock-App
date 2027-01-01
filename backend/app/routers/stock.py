@@ -27,9 +27,11 @@ from app.schemas import (
     SaleIn,
     SaleOut,
     SheetOut,
+    TransferIn,
+    TransferOut,
     VoidIn,
 )
-from app.services import export, holds, importer, reports, sales, stock, sync
+from app.services import export, holds, importer, places, reports, sales, stock, sync
 from app.services.ops import run_op
 
 router = APIRouter()
@@ -73,6 +75,12 @@ def close_hold(hold_id: UUID, data: CloseHoldIn, actor: Anyone, db: Db):
 def add_intake(data: IntakeIn, actor: Anyone, db: Db):
     work = lambda: sales.add_intake(db, actor, data)
     return run_op(db, actor, data.id, "intake", work).result
+
+
+@router.post("/transfers", response_model=TransferOut, tags=["stock"])
+def add_transfer(data: TransferIn, actor: Anyone, db: Db):
+    work = lambda: places.add_transfer(db, actor, data)
+    return run_op(db, actor, data.id, "transfer", work).result
 
 
 @router.post("/counts", response_model=CountSessionOut, tags=["stock"])

@@ -39,6 +39,7 @@ class SaleItemIn(BaseModel):
 
 class SaleIn(Action):
     channel_id: UUID | None = None  # left out: the first one in the list
+    place_id: UUID | None = None  # left out: the main place
     payment_method: Literal["cash", "mpesa", "other"] = "mpesa"
     mpesa_ref: Short | None = None
     items: list[SaleItemIn] = Field(min_length=1, max_length=100)
@@ -54,6 +55,7 @@ class ReturnItemIn(BaseModel):
 
 
 class ReturnIn(Action):
+    place_id: UUID | None = None  # left out: where it was sold
     reason: Note | None = None
     items: list[ReturnItemIn] = Field(min_length=1, max_length=100)
 
@@ -69,6 +71,7 @@ class SaleOut(Out):
     happened_at: datetime
     total_cents: int
     channel_id: UUID
+    place_id: UUID
     payment_method: str
     mpesa_ref: str | None
     status: str

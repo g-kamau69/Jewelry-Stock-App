@@ -10,6 +10,7 @@ import { go } from '../lib/router.js'
 import { useShop } from '../shop.js'
 import { say } from '../components/Toast.jsx'
 import { Notice } from '../components/Notice.jsx'
+import { PlaceChoice } from '../components/PlaceChoice.jsx'
 import { Page } from '../components/Page.jsx'
 
 const SHOWN = 8
@@ -79,7 +80,8 @@ export default function ImportPieces() {
 }
 
 function Check({ sheet, onColumns, onAdded }) {
-  const { actions, categories, items } = useShop()
+  const { actions, categories, items, here } = useShop()
+  const [placeId, setPlaceId] = useState(here?.id ?? null)
   const [busy, setBusy] = useState(false)
   const { headings, rows, columns, file } = sheet
   const found = useMemo(
@@ -90,7 +92,7 @@ function Check({ sheet, onColumns, onAdded }) {
 
   const add = async () => {
     setBusy(true)
-    await actions.addProducts(found.pieces)
+    await actions.addProducts(found.pieces.map((piece) => ({ ...piece, place_id: placeId })))
     onAdded(found.pieces.length)
   }
 
@@ -142,6 +144,7 @@ function Check({ sheet, onColumns, onAdded }) {
           {found.pieces.length > SHOWN && <li>and {found.pieces.length - SHOWN} more</li>}
         </ul>
       </section>
+      <PlaceChoice label="Where they are" value={placeId} onChange={setPlaceId} />
       <button className="button button-wide" disabled={busy || !found.pieces.length} onClick={add}>
         {found.pieces.length ? `Add ${pieces(found.pieces.length)}` : 'Nothing to add'}
       </button>
