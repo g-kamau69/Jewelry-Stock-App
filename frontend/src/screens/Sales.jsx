@@ -6,13 +6,15 @@ import { useWide } from '../hooks/useWide.js'
 import { go } from '../lib/router.js'
 import { useShop } from '../shop.js'
 import { Thumb } from '../components/Photos.jsx'
-import { Choice, Notice, Page } from '../components/ui.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { Notice } from '../components/Notice.jsx'
+import { Page } from '../components/Page.jsx'
 import { PAYMENTS } from './SellForm.jsx'
 
 const PERIODS = [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days']]
 
 export default function Sales() {
-  const { call, isOwner, sync, lastSync } = useShop()
+  const { api, isOwner, sync, lastSync } = useShop()
   const wide = useWide()
   const [days, setDays] = useState(7)
   const [report, setReport] = useState(null)
@@ -21,14 +23,14 @@ export default function Sales() {
   useEffect(() => {
     if (!isOwner) return
     let gone = false
-    call('GET', `/reports/sales?start=${kenyaDay(days - 1)}&end=${kenyaDay()}`).then(
+    api.reports.sales(kenyaDay(days - 1), kenyaDay()).then(
       (answer) => !gone && (setReport(answer), setError(null)),
       (problem) => !gone && setError(problem),
     )
     return () => {
       gone = true
     }
-  }, [call, days, isOwner, lastSync])
+  }, [api, days, isOwner, lastSync])
 
   const title = { title: 'Sales', backTo: wide ? undefined : '/more' }
   if (!isOwner) return <Page {...title}><p>Only the owner can see this.</p></Page>

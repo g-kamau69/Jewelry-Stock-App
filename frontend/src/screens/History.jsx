@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { history } from '../lib/stock.js'
 import { useShop } from '../shop.js'
 import { say } from '../components/Toast.jsx'
-import { Choice, SureButton, Tag } from '../components/ui.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { SureButton } from '../components/SureButton.jsx'
+import { Tag } from '../components/Tag.jsx'
 
 const NAMES = {
   opening: 'First count', intake: 'Restock', sale: 'Sold',
@@ -31,14 +33,14 @@ export default function History({ item }) {
 }
 
 function Lines({ item, variant }) {
-  const { call, outbox, actions } = useShop()
+  const { api, outbox, actions } = useShop()
   const [moves, setMoves] = useState(null)
   const [error, setError] = useState(null)
   const sent = outbox.filter((op) => op.state === 'waiting').length
 
   useEffect(() => {
     let gone = false
-    call('GET', `/variants/${variant.id}/moves`).then(
+    api.products.moves(variant.id).then(
       (rows) => {
         if (gone) return
         setMoves(rows)
@@ -49,7 +51,7 @@ function Lines({ item, variant }) {
     return () => {
       gone = true
     }
-  }, [call, variant.id, sent])
+  }, [api, variant.id, sent])
 
   const lines = useMemo(() => history(moves ?? NONE, outbox, variant.id), [moves, outbox, variant.id])
   const name = variant.code ?? `${item.name} ${variant.label}`

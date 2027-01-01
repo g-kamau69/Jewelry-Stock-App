@@ -3,12 +3,12 @@ import { Eye, EyeOff } from 'lucide-react'
 import { openDb, welcome } from '../lib/db.js'
 import { session } from '../lib/local.js'
 import { brand } from '../brand/index.js'
-import { Field, TextField } from '../components/ui.jsx'
+import { Field, TextField } from '../components/fields.jsx'
 
-export default function Login({ call }) {
+export default function Login({ api }) {
   // Someone who has used this phone before goes straight to the form.
   const [started, setStarted] = useState(() => Boolean(session.get().user))
-  return started ? <Form call={call} /> : <Welcome onStart={() => setStarted(true)} />
+  return started ? <Form api={api} /> : <Welcome onStart={() => setStarted(true)} />
 }
 
 function Welcome({ onStart }) {
@@ -24,7 +24,7 @@ function Welcome({ onStart }) {
   )
 }
 
-function Form({ call }) {
+function Form({ api }) {
   const [phone, setPhone] = useState(() => session.get().user?.phone ?? '')
   const [pin, setPin] = useState('')
   const [seePin, setSeePin] = useState(false)
@@ -49,7 +49,7 @@ function Form({ call }) {
     setBusy(true)
     setError(null)
     try {
-      const { token, user, shop } = await call('POST', '/auth/login', { phone, pin })
+      const { token, user, shop } = await api.people.logIn(phone, pin)
       const db = openDb(shop.id)
       await welcome(db, user)
       db.close()

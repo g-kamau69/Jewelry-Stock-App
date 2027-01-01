@@ -1,0 +1,29 @@
+/* ---- The frame ---- */
+.app { max-width: 640px; margin: 0 auto; min-height: 100dvh; animation: appear 0.35s ease; }
+.app::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 4; height: var(--above); background: var(--tray); }
+.app > main { padding-bottom: calc(var(--tabs) + 16px); }
+.tabs {
+  position: fixed; inset: auto 0 0; z-index: 5; max-width: 640px; margin: 0 auto;
+  height: var(--tabs); padding-bottom: var(--below);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--paper); border-top: 1px solid var(--line);
+}
+.tabs a {
+  position: relative; display: grid; place-content: center; justify-items: center; gap: 2px;
+  font-size: 0.8125rem; color: var(--soft); text-decoration: none;
+}
+.glider { position: absolute; left: 0; top: 7px; width: 25%; height: 32px; display: grid; place-items: center; transform: translateX(calc(var(--at) * 100%)); transition: transform 0.42s var(--glide); }
+.tabs-logo { display: none; }
+.glider::before { content: ''; width: 58px; height: 100%; border-radius: 16px; background: var(--mist); }
+.tabs a { transition: color 0.3s var(--ease); }
+.tabs a svg { transition: opacity 0.34s var(--ease); }
+.tabs a:active svg { opacity: 0.6; transition-duration: 0.12s; }
+.tabs a[aria-current] { color: var(--main); font-weight: 650; }
+.dot { position: absolute; top: 9px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%; background: var(--wrong); }
+
+.page { padding: 0 16px; }
+.page-head { display: flex; align-items: center; gap: 4px; min-height: calc(64px + var(--above)); padding-top: var(--above); }
+.page-head .icon-button { margin-left: -12px; }
+.page-body { display: grid; gap: 20px; }
+.page-body > section { display: grid; gap: 12px; }
+.page-body > *, .sheet > *, .sheet form > *, .field > *, .pair > * { min-width: 0; }

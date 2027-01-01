@@ -1,0 +1,21 @@
+/* ---- The paper tag with an item's code ---- */
+.tag {
+  --cut: 9px;
+  display: inline-block; width: max-content; max-width: 100%; padding: 2px 8px 2px 20px;
+  font-size: 0.8125rem; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: #10211f;
+  background: radial-gradient(circle at 12px 50%, var(--paper) 2.5px, var(--tag) 3px);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 50%);
+}
+.tag-coming { font-weight: 500; }
+.page .tag-big {
+  --cut: 26px;
+  padding: 14px 24px 14px 60px; font-size: 1.75rem;
+  background: radial-gradient(circle at 36px 50%, var(--tray) 7px, var(--tag) 7.5px);
+}
+
+.badge { font-size: 0.8125rem; font-weight: 650; line-height: 1.4; padding: 1px 8px; border-radius: 4px; width: max-content; max-width: 100%; }
+.badge-ok { padding-inline: 0; font-weight: 500; }
+.badge-low { background: var(--low-back); color: var(--low); }
+.badge-check { background: var(--check-back); color: var(--check); }
+.badge-sold_out { background: var(--ink); color: var(--tray); }

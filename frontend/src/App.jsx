@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Boxes, ChartNoAxesColumn, CirclePlus, Ellipsis, PackagePlus } from 'lucide-react'
 import { brand } from './brand/index.js'
-import { makeCall } from './lib/api.js'
+import { makeCall } from './api/client.js'
+import { createApi } from './api/index.js'
 import { keep, restore } from './lib/keepsafe.js'
 import { appReady, buzz, isNative, textFile } from './lib/native.js'
 import { createActions } from './lib/actions.js'
@@ -25,17 +26,18 @@ import Restock from './screens/Restock.jsx'
 import ImportPieces from './screens/ImportPieces.jsx'
 import FindByPhoto from './screens/FindByPhoto.jsx'
 import QuickCount from './screens/QuickCount.jsx'
-import More from './screens/More.jsx'
+import More from './screens/more/More.jsx'
 import Sales from './screens/Sales.jsx'
 
 const call = makeCall(() => session.get().token)
+const api = createApi(call)
 
 export default function App() {
   const { token, user, shop } = session.use()
   useEffect(appReady, [])
   return (
     <>
-      {token ? <OpenShop key={`${shop.id} ${user.id}`} user={user} shop={shop} /> : <Login call={call} />}
+      {token ? <OpenShop key={`${shop.id} ${user.id}`} user={user} shop={shop} /> : <Login api={api} />}
       <Toast />
       <NewVersion />
     </>
@@ -51,7 +53,7 @@ function useTable(db, name) {
 function OpenShop({ user, shop }) {
   const [db] = useState(() => openDb(shop.id))
   const [sync, setSync] = useState(null)
-  const [finder] = useState(() => createFinder(call))
+  const [finder] = useState(() => createFinder(api))
 
   useEffect(() => {
     const engine = createSync({
@@ -130,7 +132,7 @@ function OpenShop({ user, shop }) {
   )
 
   const value = {
-    db, call, sync, user, shop, actions, finder,
+    db, api, sync, user, shop, actions, finder,
     photoSearch: Boolean(photoSearch),
     isOwner: user.role === 'owner',
     items: items ?? new Map(),

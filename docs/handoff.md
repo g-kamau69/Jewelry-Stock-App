@@ -49,7 +49,10 @@ The rules are in rules.md and the full design is in phase1-design.md. Also:
 - Phone app tests: in frontend, `npm install` once, then `npm test`.
 - The shop's look (name, logo, welcome photo, colours) lives in
   frontend/src/brand/.
-- The laptop layout is the "A laptop" part of frontend/src/styles.css.
+- The styles are in frontend/src/styles, one file for each part. The laptop
+  layout is laptop.css.
+- Screens reach the server only through frontend/src/api, one file for each area.
+  The backend has the same split in app/schemas.
 - The phone apps are built with `npm run phones` in frontend. The projects are
   in frontend/ios and frontend/android, and the API address is in VITE_API_URL.
 - The online version is the root Dockerfile and render.yaml, with the database

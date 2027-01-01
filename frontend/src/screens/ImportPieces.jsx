@@ -9,13 +9,14 @@ import { giveFile } from '../lib/native.js'
 import { go } from '../lib/router.js'
 import { useShop } from '../shop.js'
 import { say } from '../components/Toast.jsx'
-import { Notice, Page } from '../components/ui.jsx'
+import { Notice } from '../components/Notice.jsx'
+import { Page } from '../components/Page.jsx'
 
 const SHOWN = 8
 const pieces = (n) => (n === 1 ? '1 piece' : `${n} pieces`)
 
 export default function ImportPieces() {
-  const { call, isOwner, loading, sync } = useShop()
+  const { api, isOwner, loading, sync } = useShop()
   const [sheet, setSheet] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -23,7 +24,7 @@ export default function ImportPieces() {
 
   const empty = async () => {
     try {
-      const file = await call('GET', '/import/template.xlsx', undefined, { blob: true })
+      const file = await api.files.emptySheet()
       const saved = await giveFile(file, 'pieces.xlsx')
       if (saved) say(saved)
     } catch (problem) {
@@ -40,7 +41,7 @@ export default function ImportPieces() {
     try {
       // Up to date first, so pieces that are here already are found.
       if (!(await sync.run())) throw Object.assign(new Error(), { status: 0 })
-      const { headings, rows } = await call('POST', '/import/read', file)
+      const { headings, rows } = await api.files.readSheet(file)
       setSheet({ headings, rows, columns: guessColumns(headings), file: file.name })
     } catch (problem) {
       setSheet(null)

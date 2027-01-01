@@ -7,7 +7,11 @@ import { addColour, addSize, COLOURS, isFirstOfSize, removeColour, renameSize } 
 import { useDraft } from '../hooks/useDraft.js'
 import { useShop } from '../shop.js'
 import { PhotoButtons } from '../components/Photos.jsx'
-import { MoneyField, NumberField, Page, SureButton, Swatch, Tag, TextField } from '../components/ui.jsx'
+import { MoneyField, NumberField, TextField } from '../components/fields.jsx'
+import { Page } from '../components/Page.jsx'
+import { SureButton } from '../components/SureButton.jsx'
+import { Swatch } from '../components/Swatch.jsx'
+import { Tag } from '../components/Tag.jsx'
 import { DetailFields, readDetails, RecentLists, useRecent } from './itemFields.jsx'
 import { useBlobUrls } from '../hooks/useBlobUrls.js'
 

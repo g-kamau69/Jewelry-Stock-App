@@ -10,7 +10,11 @@ import { GENDERS } from './itemFields.jsx'
 import { useShop } from '../shop.js'
 import { SearchBox } from '../components/ItemPicker.jsx'
 import { Thumb } from '../components/Photos.jsx'
-import { Badge, Empty, Notice, Swatch, Tag } from '../components/ui.jsx'
+import { Badge } from '../components/Badge.jsx'
+import { Empty } from '../components/Empty.jsx'
+import { Notice } from '../components/Notice.jsx'
+import { Swatch } from '../components/Swatch.jsx'
+import { Tag } from '../components/Tag.jsx'
 
 const STATUS = [['sold_out', 'Sold out'], ['low', 'Low'], ['check', 'Check'], ['reserved', 'Reserved'], ['no_photo', 'No photo']]
 const PAGE = 30 // pictures are only fetched for what is on the screen

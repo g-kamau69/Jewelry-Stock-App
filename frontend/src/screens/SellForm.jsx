@@ -4,7 +4,10 @@ import { money, moneyText, readMoney } from '../lib/money.js'
 import { useShop } from '../shop.js'
 import { ItemHead } from '../components/ItemHead.jsx'
 import { say } from '../components/Toast.jsx'
-import { Choice, MoneyField, Notice, Stepper, TextField } from '../components/ui.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { MoneyField, TextField } from '../components/fields.jsx'
+import { Notice } from '../components/Notice.jsx'
+import { Stepper } from '../components/Stepper.jsx'
 
 export const PAYMENTS = { mpesa: 'M-Pesa', cash: 'Cash', other: 'Other' }
 

@@ -59,12 +59,12 @@ const urls = new Map() // photo id -> address of the picture in memory
 const asked = new Map()
 
 /** The small picture of a photo. Downloaded once, then kept on the phone. */
-export function thumbUrl(db, call, photo) {
+export function thumbUrl(db, api, photo) {
   if (urls.has(photo.id)) return Promise.resolve(urls.get(photo.id))
   if (!asked.has(photo.id)) {
     asked.set(
       photo.id,
-      loadThumb(db, call, photo)
+      loadThumb(db, api, photo)
         .then((blob) => {
           if (!blob) return null
           urls.set(photo.id, URL.createObjectURL(blob))
@@ -78,7 +78,7 @@ export function thumbUrl(db, call, photo) {
 
 export const readyThumb = (photo) => urls.get(photo?.id) ?? null
 
-async function loadThumb(db, call, photo) {
+async function loadThumb(db, api, photo) {
   const kept = (await db.thumbs.get(photo.id))?.blob ?? (await db.photoQueue.get(photo.id))?.thumb
   if (kept) return kept
   if (!photo.thumb_url) return null
@@ -86,7 +86,7 @@ async function loadThumb(db, call, photo) {
     let answer = await fetch(photo.thumb_url)
     if (!answer.ok) {
       // Links last a week. Ask for a new one.
-      const product = await call('GET', `/products/${photo.product_id}`)
+      const product = await api.products.get(photo.product_id)
       const fresh = product.photos.find((p) => p.id === photo.id)
       if (!fresh?.thumb_url) return null
       answer = await fetch(fresh.thumb_url)

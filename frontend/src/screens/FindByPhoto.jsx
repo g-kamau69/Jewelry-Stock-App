@@ -4,7 +4,10 @@ import { badge } from '../lib/stock.js'
 import { useShop } from '../shop.js'
 import { PhotoFinder } from '../components/PhotoFinder.jsx'
 import { Thumb } from '../components/Photos.jsx'
-import { Badge, Empty, Page, Tag } from '../components/ui.jsx'
+import { Badge } from '../components/Badge.jsx'
+import { Empty } from '../components/Empty.jsx'
+import { Page } from '../components/Page.jsx'
+import { Tag } from '../components/Tag.jsx'
 
 export default function FindByPhoto() {
   const { finder, photoSearch, items } = useShop()

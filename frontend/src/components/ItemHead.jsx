@@ -1,5 +1,5 @@
 import { Thumb } from './Photos.jsx'
-import { Tag } from './ui.jsx'
+import { Tag } from './Tag.jsx'
 
 /** Which piece this is about: its photo, because most pieces carry no code. */
 export function ItemHead({ item, code, children }) {

@@ -5,7 +5,11 @@ import { compareCodes } from '../lib/stock.js'
 import { useDraft } from '../hooks/useDraft.js'
 import { useShop } from '../shop.js'
 import { Thumb } from '../components/Photos.jsx'
-import { Choice, Notice, Page, SureButton, Tag } from '../components/ui.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { Notice } from '../components/Notice.jsx'
+import { Page } from '../components/Page.jsx'
+import { SureButton } from '../components/SureButton.jsx'
+import { Tag } from '../components/Tag.jsx'
 import { DifferentForm } from './FixCount.jsx'
 
 const NONE = { countId: null }

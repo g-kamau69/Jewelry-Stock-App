@@ -7,7 +7,11 @@ import { useShop } from '../shop.js'
 import { Thumb } from '../components/Photos.jsx'
 import { ItemPicker } from '../components/ItemPicker.jsx'
 import { say } from '../components/Toast.jsx'
-import { MoneyField, Page, Stepper, SureButton, Tag, TextField } from '../components/ui.jsx'
+import { MoneyField, TextField } from '../components/fields.jsx'
+import { Page } from '../components/Page.jsx'
+import { Stepper } from '../components/Stepper.jsx'
+import { SureButton } from '../components/SureButton.jsx'
+import { Tag } from '../components/Tag.jsx'
 
 const EMPTY = { supplier: '', lines: [] }
 

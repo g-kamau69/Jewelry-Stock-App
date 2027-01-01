@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useShop } from '../shop.js'
 import { ItemHead } from '../components/ItemHead.jsx'
 import { say } from '../components/Toast.jsx'
-import { Choice, NumberField, TextField } from '../components/ui.jsx'
+import { Choice } from '../components/Choice.jsx'
+import { NumberField, TextField } from '../components/fields.jsx'
 
 const REASONS = ['Missed sale', 'Lost or stolen', 'Damaged', 'Given away', 'Found extra', 'Typing mistake', 'Other']
 

@@ -6,7 +6,9 @@ import { money, moneyText, readGrams, readMoney } from '../lib/money.js'
 import { useShop } from '../shop.js'
 import { PhotoButtons, Thumb } from '../components/Photos.jsx'
 import { say } from '../components/Toast.jsx'
-import { MoneyField, NumberField, SureButton, Tag, TextField } from '../components/ui.jsx'
+import { MoneyField, NumberField, TextField } from '../components/fields.jsx'
+import { SureButton } from '../components/SureButton.jsx'
+import { Tag } from '../components/Tag.jsx'
 import { DetailFields, readDetails, RecentLists } from './itemFields.jsx'
 
 const text = (value) => value ?? ''
@@ -128,7 +130,7 @@ export default function EditItem({ item, onDone }) {
 }
 
 function EditPhotos({ item }) {
-  const { actions, db, call, sync } = useShop()
+  const { actions, db, api, sync } = useShop()
   const [busy, setBusy] = useState(false)
   const online = async (work, done) => {
     setBusy(true)
@@ -152,7 +154,7 @@ function EditPhotos({ item }) {
               type="button"
               disabled={busy || photo.queued || photo.is_cover}
               aria-label={photo.is_cover ? 'Cover photo' : `Make photo ${i + 1} the cover`}
-              onClick={() => online(() => call('PATCH', `/photos/${photo.id}`, { is_cover: true }), 'Cover changed')}
+              onClick={() => online(() => api.products.makeCover(photo.id), 'Cover changed')}
             >
               <Thumb photo={photo} code={item.code} />
               {photo.is_cover && <span className="cover"><Star size={14} aria-hidden /> Cover</span>}
@@ -164,7 +166,7 @@ function EditPhotos({ item }) {
               onSure={() =>
                 photo.queued
                   ? db.photoQueue.delete(photo.id)
-                  : online(() => call('DELETE', `/photos/${photo.id}`), 'Photo removed')
+                  : online(() => api.products.removePhoto(photo.id), 'Photo removed')
               }
             >
               <Trash2 size={16} aria-label={`Remove photo ${i + 1}`} />
