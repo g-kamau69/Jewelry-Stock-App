@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Plus, Star, X } from 'lucide-react'
 import { settings } from '../lib/local.js'
 import { readMoney, readGrams } from '../lib/money.js'
+import { MOST_PHOTOS } from '../lib/photos.js'
 import { go } from '../lib/router.js'
-import { addColour, addSize, COLOURS, isFirstOfSize, removeColour, renameSize } from '../lib/colours.js'
+import { addColour, addSize, colourIn, COLOURS, isFirstOfSize, removeColour, renameSize } from '../lib/colours.js'
 import { useDraft } from '../hooks/useDraft.js'
 import { useShop } from '../shop.js'
 import { PhotoButtons } from '../components/Photos.jsx'
+import { PhotoColour } from '../components/PhotoColour.jsx'
 import { MoneyField, NumberField, TextField } from '../components/fields.jsx'
 import { Page } from '../components/Page.jsx'
 import { SureButton } from '../components/SureButton.jsx'
@@ -16,7 +18,6 @@ import { DetailFields, readDetails, RecentLists, useRecent } from './itemFields.
 import { useBlobUrls } from '../hooks/useBlobUrls.js'
 
 const EMPTY = { category_id: null, name: '', price_mode: 'piece', price: '', metal: '', kind: '', gender: null, weight_g: '', purity: '', colours: [], sizes: [] }
-const MAX = 6
 
 export default function AddItem({ savedId }) {
   const { db, actions, isOwner, categories } = useShop()
@@ -73,7 +74,11 @@ export default function AddItem({ savedId }) {
       return
     }
     setBusy(true)
-    const id = await actions.addProduct({ product: { ...fields, variants }, photos })
+    const id = await actions.addProduct({
+      product: { ...fields, variants },
+      // A colour that was picked and then taken off is gone from its photos too.
+      photos: photos.map((photo) => ({ ...photo, colour: colourIn(draft.colours ?? [], photo.colour) })),
+    })
     go(`/add/saved/${id}`, { replace: true })
     setDraft(EMPTY)
     setPhotos([])
@@ -102,6 +107,7 @@ export default function AddItem({ savedId }) {
         {errors.sizes && <p className="error">{errors.sizes}</p>}
       </div>
       <ColourPicker picked={draft.colours ?? []} onPick={pickColour} />
+      <SortPhotos photos={photos} colours={draft.colours ?? []} onChange={setPhotos} />
       {draft.sizes.map((size) => (
         <SizeBox
           key={size.id}
@@ -158,8 +164,29 @@ function DraftPhotos({ photos, onChange }) {
           ))}
         </ul>
       )}
-      <PhotoButtons room={MAX - photos.length} onPhotos={(more) => onChange((old) => [...old, ...more].slice(0, MAX))} />
-      <p className="hint">{photos.length > 1 ? 'Tap a photo to make it the cover.' : 'Up to 6. They are made small first, to save data.'}</p>
+      <PhotoButtons room={MOST_PHOTOS - photos.length} onPhotos={(more) => onChange((old) => [...old, ...more].slice(0, MOST_PHOTOS))} />
+      <p className="hint">{photos.length > 1 ? 'Tap a photo to make it the cover.' : `Up to ${MOST_PHOTOS}. They are made small first, to save data.`}</p>
+    </div>
+  )
+}
+
+/** With one colour there is nothing to sort: every photo shows it. */
+function SortPhotos({ photos, colours, onChange }) {
+  const urls = useBlobUrls(photos)
+  if (!photos.length || colours.length < 2) return null
+  const pick = (id, colour) => onChange((old) => old.map((p) => (p.id === id ? { ...p, colour } : p)))
+  return (
+    <div className="field">
+      <span className="label">Which colour is in each photo? (optional)</span>
+      <ul className="draft-photos">
+        {photos.map((photo, i) => (
+          <li key={photo.id}>
+            <img className="thumb" src={urls[photo.id]} alt={`Photo ${i + 1}`} />
+            <PhotoColour colours={colours} value={colourIn(colours, photo.colour)} number={i + 1} onPick={(colour) => pick(photo.id, colour)} />
+          </li>
+        ))}
+      </ul>
+      <p className="hint">Leave it on Any colour when a photo shows the whole set.</p>
     </div>
   )
 }

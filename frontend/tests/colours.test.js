@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addColour, addSize, isFirstOfSize, labelOf, lookOf, removeColour, renameSize } from '../src/lib/colours.js'
+import { addColour, addSize, colourIn, coloursOf, isFirstOfSize, labelOf, lookOf, photoColours, photosIn, removeColour, renameSize } from '../src/lib/colours.js'
 
 const kinds = (lines) => lines.map((l) => `${l.size}/${l.colour}/${l.count}`)
 
@@ -34,5 +34,26 @@ describe('sizes and colours', () => {
     expect(labelOf({})).toBe('Standard')
     expect(lookOf('Dark Blue')).toBe(lookOf('blue'))
     expect(lookOf('mystery')).toBe(null)
+  })
+})
+
+describe('photos by colour', () => {
+  const item = {
+    variants: [{ colour: 'Gold' }, { colour: 'gold' }, { colour: null }, { colour: 'Silver' }, { colour: 'Blue' }],
+    photos: [{ id: 1, colour: 'Blue' }, { id: 2 }, { id: 3, colour: 'Gold' }, { id: 4, colour: 'Old name' }, { id: 5, colour: 'gold' }],
+  }
+  it('names each colour once, in the order of the piece', () => {
+    expect(coloursOf(item.variants)).toEqual(['Gold', 'Silver', 'Blue'])
+    expect(photoColours(item)).toEqual(['Gold', 'Blue', 'Old name'])
+    expect(photoColours({ variants: item.variants, photos: [{ id: 1 }] })).toEqual([])
+  })
+  it('shows the photos of one colour, or all of them', () => {
+    expect(photosIn(item.photos, 'Gold').map((p) => p.id)).toEqual([3, 5])
+    expect(photosIn(item.photos, null)).toHaveLength(5)
+  })
+  it('only knows a colour the piece has', () => {
+    expect(colourIn(['Gold'], 'gold')).toBe('Gold')
+    expect(colourIn(['Gold'], 'Pink')).toBe(null)
+    expect(colourIn(['Gold'], undefined)).toBe(null)
   })
 })

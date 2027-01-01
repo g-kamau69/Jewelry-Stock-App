@@ -192,9 +192,9 @@ class TestPhotos:
         removed = [p for p in owner.get("/sync/pull")["photos"] if p["status"] == "removed"]
         assert [p["id"] for p in removed] == [second["id"]]
 
-    def test_at_most_six(self, owner, bucket):
+    def test_at_most_twenty(self, owner, bucket):
         product = owner.product()["id"]
-        for _ in range(6):
+        for _ in range(20):
             self.start(owner, product)
         self.start(owner, product, expect=422)
 

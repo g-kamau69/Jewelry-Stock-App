@@ -2,6 +2,7 @@
 // again also drops hidden details such as where the photo was taken.
 const FULL = 1280
 const THUMB = 320
+export const MOST_PHOTOS = 20 // for one piece. The server takes no more.
 
 async function draw(bitmap, longest, { type = 'image/jpeg', quality = 0.7 } = {}) {
   const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height))
@@ -44,7 +45,7 @@ export async function shrink(file) {
   }
 }
 
-/** One at a time: a cheap phone cannot hold six big photos in memory. */
+/** One at a time: a cheap phone cannot hold many big photos in memory. */
 export async function shrinkAll(files) {
   const photos = []
   let failed = 0

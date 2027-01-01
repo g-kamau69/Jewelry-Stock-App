@@ -37,6 +37,7 @@ function fakeServer() {
     loseReply: false,
     down: false,
     storage: true,
+    photos: new Map(),
     calls: [],
     now: () => new Date().toISOString(),
   }
@@ -72,10 +73,23 @@ function fakeServer() {
     }
     if (path === '/photos/upload-url') {
       if (!server.storage) throw new ApiError(503, 'Photo storage is not set up yet')
+      const before = server.photos.get(body.id)
+      if (before?.status === 'uploaded') throw new ApiError(409, 'This photo is already saved')
+      server.photos.set(body.id, { id: body.id, product_id: 'p1', is_cover: true, sort_order: 0, status: 'pending', colour: body.colour })
       return { upload_url: 'full', thumb_upload_url: 'thumb', content_type: 'image/jpeg' }
     }
     if (path.endsWith('/confirm')) {
-      return { id: path.split('/')[2], product_id: 'p1', status: 'uploaded', is_cover: true, sort_order: 0 }
+      const photo = server.photos.get(path.split('/')[2])
+      photo.status = 'uploaded'
+      if (server.loseReply) {
+        server.loseReply = false
+        throw new ApiError(0, 'No connection')
+      }
+      return { ...photo }
+    }
+    if (method === 'PATCH' && path.startsWith('/photos/')) {
+      if (body.colour === 'Gone') throw new ApiError(422, 'This piece does not come in that colour')
+      return { ...Object.assign(server.photos.get(path.split('/')[2]), body) }
     }
     throw new Error(path)
   }
@@ -254,6 +268,46 @@ describe('photos', () => {
     await sync.uploadPhotos()
     expect(uploads).toEqual([])
     expect(await db.photoQueue.count()).toBe(1)
+  })
+
+  it('take their colour along', async () => {
+    await act.addPhotos('p1', [{ ...photo('a'), colour: 'Gold' }], 0)
+    expect((await look()).get('p1').photos[0].colour).toBe('Gold')
+    expect(await act.setQueuedColour('a', 'Silver')).toBe(true)
+    await sync.uploadPhotos()
+    expect((await look()).get('p1').photos[0]).toMatchObject({ colour: 'Silver', status: 'uploaded' })
+    expect(server.calls.filter((path) => path === '/photos/a')).toEqual([]) // no extra call
+    expect(await act.setQueuedColour('a', 'Gold')).toBe(false)
+  })
+
+  it('keep a colour that was picked while they were on their way', async () => {
+    const put = async () => void (await act.setQueuedColour('a', 'Gold'))
+    const slow = createSync({ db, call: server.call, put })
+    await act.addPhotos('p1', [photo('a')], 0)
+    await slow.uploadPhotos()
+    slow.stop()
+    expect(server.photos.get('a').colour).toBe('Gold')
+    expect((await db.photos.get('a')).colour).toBe('Gold')
+  })
+
+  it('keep a colour that was picked after a lost answer', async () => {
+    await act.addPhotos('p1', [photo('a')], 0)
+    server.loseReply = true
+    await sync.uploadPhotos()
+    expect(await db.photoQueue.count()).toBe(1)
+    await act.setQueuedColour('a', 'Gold')
+    await sync.uploadPhotos()
+    expect(server.photos.get('a').colour).toBe('Gold')
+    expect(await db.photoQueue.count()).toBe(0)
+  })
+
+  it('are saved even when their colour is gone', async () => {
+    await act.addPhotos('p1', [photo('a')], 0)
+    const slow = createSync({ db, call: server.call, put: async () => void (await act.setQueuedColour('a', 'Gone')) })
+    await slow.uploadPhotos()
+    slow.stop()
+    expect(await db.photoQueue.count()).toBe(0)
+    expect((await db.photos.get('a')).status).toBe('uploaded')
   })
 })
 

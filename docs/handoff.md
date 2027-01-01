@@ -91,6 +91,17 @@ The rules are in rules.md and the full design is in phase1-design.md. Also:
 - GitHub builds the Android app on every push that changes frontend/.
 - M-Pesa is the payment already picked on every sale.
 
+## Photos by colour
+- A photo can carry one of the colours of its piece (photos.colour, migration
+  0008). Empty means it shows the whole piece. She picks it under the photo on
+  Add an item and on Edit, and only when a piece has two or more colours.
+- When a colour is renamed, its photos follow. A new photo is always saved, also
+  when its colour is gone by then.
+- A piece can have 20 photos.
+- This is ready for an online shop later: GET /products/{id} gives every photo
+  with its colour and a link that runs out. An online shop needs pictures that
+  stay, so it has to copy them, or they need a public place of their own.
+
 ## Online
 - Security is described in security.md. On Render the list of addresses (/docs)
   is off; on this computer it works as before.
