@@ -26,12 +26,13 @@ export function makeCall(getToken) {
     const file = body instanceof Blob
     if (body !== undefined) headers['Content-Type'] = file ? 'application/octet-stream' : 'application/json'
     let answer
+    // The free server sleeps when nobody uses it, and needs about a minute to wake.
     try {
       answer = await fetch(`${SERVER}/api/v1${path}`, {
         method,
         headers,
         body: body === undefined || file ? body : JSON.stringify(body),
-        signal: AbortSignal.timeout(blob || file ? 120_000 : 30_000),
+        signal: AbortSignal.timeout(blob || file ? 120_000 : 90_000),
       })
       if (answer.ok) {
         if (answer.status === 204) return null

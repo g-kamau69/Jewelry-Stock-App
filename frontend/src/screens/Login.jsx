@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { openDb, welcome } from '../lib/db.js'
 import { session } from '../lib/local.js'
@@ -31,6 +31,16 @@ function Form({ call }) {
   const [forgot, setForgot] = useState(false)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!busy) return
+    const timer = setTimeout(() => setSlow(true), 5_000)
+    return () => {
+      clearTimeout(timer)
+      setSlow(false)
+    }
+  }, [busy])
 
   const logIn = async (event) => {
     event.preventDefault()
@@ -82,6 +92,7 @@ function Form({ call }) {
         </button>
         {forgot && <p className="hint">The shop’s owner can give you a new one, under More, then Staff.</p>}
         {error && <p className="error" role="alert">{error}</p>}
+        {slow && <p className="hint" role="status">The server was resting and is starting up. This can take a minute.</p>}
         <button className="button button-wide" disabled={busy}>
           {busy ? 'Logging in' : 'Log in'}
         </button>
