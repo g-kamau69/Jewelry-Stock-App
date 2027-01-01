@@ -7,7 +7,7 @@ A phone-first stock app for my sister's jewelry shop. Her Sunday photo shoot
 becomes stock intake.
 
 ## Decisions so far
-The full design is in docs/phase1-design.md. Also:
+The rules are in rules.md and the full design is in phase1-design.md. Also:
 - She prices by size (S, M, L). Each size is a variant with its own selling
   and buying price, with codes like NK-0042-S.
 - The channels table starts with the shop, social apps, marketplaces (Jiji,
