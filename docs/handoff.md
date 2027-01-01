@@ -1,15 +1,13 @@
-# Handoff: cloud session to local session
+# Project notes
 
-Written when moving from a Claude cloud session to a session on the owner's
-computer (Windows, in `Documents\jewelry-stock-app`).
+Where the project stands and how its parts work.
 
 ## The project
 A phone-first stock app for my sister's jewelry shop. Her Sunday photo shoot
-becomes stock intake. The project started in a Claude Duet channel.
+becomes stock intake.
 
 ## Decisions so far
-The rules are in CLAUDE.md and the full design is in docs/phase1-design.md.
-Also:
+The full design is in docs/phase1-design.md. Also:
 - She prices by size (S, M, L). Each size is a variant with its own selling
   and buying price, with codes like NK-0042-S.
 - The channels table starts with the shop, social apps, marketplaces (Jiji,
@@ -25,21 +23,12 @@ Also:
 - When there is stock but no earlier buying price, the new price becomes the
   average.
 
-## How I want to work
-- Claude writes setup and configuration files completely.
-- I write the app code myself in VS Code, to learn. Claude explains, gives
-  starter files and tests, then reviews.
-- Claude tells me clearly when real development starts.
-- Plain, simple English.
-
 ## Done
 - Design saved as docs/phase1-design.md. Its diagram was lost in pasting.
-- CLAUDE.md written.
 - Installed and checked: Git 2.56.1, Python 3.13.17, Node 26.15.1,
   Docker 29.8.2.
 - Setup files written: docker-compose.yml, .env.example, .gitignore,
-  tests/test_step1.py. The checks passed in the cloud on an equivalent
-  compose file.
+  tests/test_step1.py.
 - Step 1 finished on my computer on 2026-12-31: PostgreSQL 17 runs in Docker
   and all 5 checks pass.
 - This project's database is on port 5434. The PostgreSQL 18 installed on
@@ -47,11 +36,10 @@ Also:
 - On this computer, run Python as `py -3.13` (plain `python` is not found).
 - Step 2, the stock_moves table, is written in
   backend/migrations/versions/0001_stock_moves.py, with 42 tests in
-  backend/tests. Claude wrote it at my request. I take over the coding when
-  we start the real backend and frontend app folders.
+  backend/tests.
 - The phase 1 backend is written: login, products, sales, undo, returns,
   restock, quick count, sync, photos, alerts and Excel export. It has 100
-  tests in backend/tests. Claude now writes the code at my request.
+  tests in backend/tests.
 - `docker compose up -d --wait` starts the database and the API. The API is at
   http://127.0.0.1:8000/docs
 - The phase 1 phone app is written in frontend/ (React, Vite, Dexie): Items,
@@ -87,18 +75,20 @@ Also:
 - GitHub builds the Android app on every push that changes frontend/.
 - M-Pesa is the payment already picked on every sale.
 
+## Online
+- The app runs at https://jewelry-stock.onrender.com on Render's free plan, with
+  the database and photos on Neon. It sleeps when nobody uses it.
+
 ## Not done
-- The app has not been on a real phone yet. It needs an https address first,
-  because phones only allow offline use over https.
-- No photo bucket yet, so photo uploads answer 503. The settings are in
-  .env.example. The bucket must also allow GET and PUT from the app's address
-  (its CORS settings). Photos wait on the phone until then.
+- The app has not been on a real phone yet.
+- Photos have not been tried online yet.
+- There are no backups of our own yet. Neon's free plan only goes back 6 hours.
 
 ## Next
 1. Open the shop: from backend, run
    `.\.venv\Scripts\python -m app.create_shop`.
-2. Put the app online with https, and set up the photo bucket.
+2. Check that photos work online.
 3. Try it on her phone: one full restock and one week of sales.
 
 ## Open design gaps (settle when we reach them)
-1. docs/plan.md is missing, and the first build prompt reads it.
+1. docs/plan.md is missing.

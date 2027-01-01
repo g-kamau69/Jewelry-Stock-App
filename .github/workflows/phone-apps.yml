@@ -8,7 +8,6 @@ name: Phone apps
 on:
   workflow_dispatch:
   push:
-    branches: [main, "claude/**"]
     paths: ["frontend/**", ".github/workflows/phone-apps.yml"]
 
 permissions:
