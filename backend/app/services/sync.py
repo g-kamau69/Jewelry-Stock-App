@@ -60,7 +60,9 @@ def push(db: Session, actor: Actor, raw_ops: list[dict]) -> PushOut:
 
 
 def push_one(db: Session, actor: Actor, raw: dict) -> OpResult:
-    op_id = str(raw["op_id"]) if raw.get("op_id") else None
+    op_id = None
+    if raw.get("op_id"):  # sent back as it came, without letters that cannot be sent
+        op_id = str(raw["op_id"])[:100].encode("utf-8", "replace").decode()
     try:
         op = Op.model_validate(raw)
         if op.op_type not in OPS:

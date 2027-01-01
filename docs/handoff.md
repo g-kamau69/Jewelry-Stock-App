@@ -76,6 +76,8 @@ The rules are in rules.md and the full design is in phase1-design.md. Also:
 - M-Pesa is the payment already picked on every sale.
 
 ## Online
+- Security is described in security.md. On Render the list of addresses (/docs)
+  is off; on this computer it works as before.
 - The app runs at https://jewelry-stock.onrender.com on Render's free plan, with
   the database and photos on Neon. It sleeps when nobody uses it.
 
