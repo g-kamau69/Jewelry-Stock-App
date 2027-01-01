@@ -1,0 +1,13 @@
+# Only the code goes into the image. Never the .env file.
+*
+!backend
+!frontend
+backend/.venv
+**/__pycache__
+**/.pytest_cache
+backend/tests
+**/node_modules
+frontend/dist
+frontend/ios
+frontend/android
+**/.env*

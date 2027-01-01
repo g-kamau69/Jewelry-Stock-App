@@ -1,0 +1,66 @@
+import { useState } from 'react'
+import { useShop } from '../shop.js'
+import { say } from '../components/Toast.jsx'
+import { Choice, NumberField, Tag, TextField } from '../components/ui.jsx'
+
+const REASONS = ['Missed sale', 'Lost or stolen', 'Damaged', 'Given away', 'Found extra', 'Typing mistake', 'Other']
+
+/** The real number and why it was wrong. Also used by Quick count. */
+export function DifferentForm({ expected, onSave, button = 'Save count' }) {
+  const [counted, setCounted] = useState('')
+  const [reason, setReason] = useState(null)
+  const [note, setNote] = useState('')
+  const [error, setError] = useState(null)
+
+  const save = (event) => {
+    event.preventDefault()
+    if (!counted) return setError('Type how many you counted')
+    const number = Number(counted)
+    const why = reason === 'Other' ? note.trim() : reason
+    if (number !== expected && !why) {
+      return setError(reason === 'Other' ? 'Write what happened' : 'Pick a reason')
+    }
+    onSave(number, number === expected ? null : why)
+  }
+
+  return (
+    <form onSubmit={save} noValidate>
+      <NumberField label="How many are really there" value={counted} onChange={setCounted} autoFocus />
+      <Choice label="Why it is different" options={REASONS.map((r) => [r, r])} value={reason} onChange={setReason} />
+      {reason === 'Other' && <TextField label="What happened" value={note} onChange={setNote} maxLength={200} />}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="button button-wide">{button}</button>
+    </form>
+  )
+}
+
+export default function FixCount({ item, onDone }) {
+  const { actions } = useShop()
+  const [id, setId] = useState(item.variants.length === 1 ? item.variants[0].id : null)
+  const variant = item.variants.find((v) => v.id === id)
+
+  const save = async (counted, reason) => {
+    const name = variant.code ?? item.name
+    await actions.fixCount({ categoryId: item.category_id, variant, name, expected: variant.on_hand, counted, reason })
+    say(`${name} is now ${counted}`)
+    onDone()
+  }
+
+  return (
+    <>
+      <div className="item-title">
+        <Tag code={variant?.code ?? item.code} />
+        <h2>Fix the count of {item.name}</h2>
+      </div>
+      {item.variants.length > 1 && (
+        <Choice label="Which size" options={item.variants.map((v) => [v.id, v.label])} value={id} onChange={setId} />
+      )}
+      {variant && (
+        <>
+          <p className="app-says">The app says <strong>{variant.on_hand}</strong></p>
+          <DifferentForm key={variant.id} expected={variant.on_hand} onSave={save} />
+        </>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,32 @@
+/* Sage Essentials: the sage green of their gift boxes, the black velvet inside
+   them, and the gold of their logo. */
+:root {
+  --deep: #47593a;
+  --velvet: #17131a;
+  --tray: #ffffff;
+  --paper: #ffffff;
+  --mist: #f1f4ec;
+  --ink: #17131a;
+  --soft: #5d6457;
+  --line: #d9dfd1;
+  --main: var(--deep);
+  --on-main: #ffffff;
+  --gold: #b98a2e;
+  --tag: #f0e2bb;
+  --low: #7a4d00;
+  --low-back: #fdf0d2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tray: #131015;
+    --paper: #1c191f;
+    --mist: #252128;
+    --ink: #f3f1ee;
+    --soft: #b0aeaa;
+    --line: #3b363f;
+    --main: #c5ddbb;
+    --on-main: #1c2716;
+    --low: #f6cf85;
+    --low-back: #46340f;
+  }
+}
