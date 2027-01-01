@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from app.schemas.base import Name, Out, Pin, Short
+from app.schemas.shops import ShopOut
 
 
 class LoginIn(BaseModel):
@@ -17,11 +18,6 @@ class UserOut(Out):
     phone: str
     role: str
     active: bool
-
-
-class ShopOut(Out):
-    id: UUID
-    name: str
 
 
 class MeOut(BaseModel):

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { openDb, welcome } from '../lib/db.js'
 import { session } from '../lib/local.js'
-import { brand } from '../brand/index.js'
+import { keepLook, look } from '../lib/look.js'
 import { Field, TextField } from '../components/fields.jsx'
+import { Logo } from '../components/Logo.jsx'
+import { WelcomeArt } from '../components/WelcomeArt.jsx'
 
 export default function Login({ api }) {
   // Someone who has used this phone before goes straight to the form.
@@ -12,11 +14,12 @@ export default function Login({ api }) {
 }
 
 function Welcome({ onStart }) {
+  const { name, welcome: photo } = look.use()
   return (
     <main className="welcome">
-      <img src={brand.photo} alt="" />
+      <WelcomeArt photo={photo} />
       <div className="welcome-words">
-        <h1>{brand.name}</h1>
+        <h1>{name}</h1>
         <p>Know what is left of every piece.</p>
         <button className="button button-light button-wide" onClick={onStart}>Log in</button>
       </div>
@@ -54,6 +57,7 @@ function Form({ api }) {
       await welcome(db, user)
       db.close()
       session.set({ token, user, shop })
+      keepLook(api, shop)
     } catch (problem) {
       setError(problem.status === 0 ? 'No connection. You need the internet to log in.' : problem.message)
       setBusy(false)
@@ -63,7 +67,7 @@ function Form({ api }) {
   return (
     <main className="login">
       <header>
-        <img src={brand.logo} width="1625" height="540" alt={brand.name} />
+        <Logo />
         <h1>Log in to your shop</h1>
       </header>
       <form onSubmit={logIn} noValidate>

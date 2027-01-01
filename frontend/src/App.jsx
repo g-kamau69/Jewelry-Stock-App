@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Boxes, ChartNoAxesColumn, CirclePlus, Ellipsis, PackagePlus } from 'lucide-react'
-import { brand } from './brand/index.js'
 import { makeCall } from './api/client.js'
 import { createApi } from './api/index.js'
 import { keep, restore } from './lib/keepsafe.js'
@@ -12,11 +11,13 @@ import { getMeta, openDb } from './lib/db.js'
 import { createFinder } from './lib/find.js'
 import { useWide } from './hooks/useWide.js'
 import { useLeaving } from './lib/leaving.js'
+import { keepLook } from './lib/look.js'
 import { deviceId, mayUpload, session } from './lib/local.js'
 import { go, useRoute } from './lib/router.js'
 import { serverStock, withOps } from './lib/stock.js'
 import { createSync } from './lib/sync.js'
 import { Shop } from './shop.js'
+import { Logo } from './components/Logo.jsx'
 import { Toast, say } from './components/Toast.jsx'
 import Login from './screens/Login.jsx'
 import Items from './screens/Items.jsx'
@@ -60,6 +61,7 @@ function OpenShop({ user, shop }) {
       db,
       call,
       mayUpload,
+      onShop: (fresh) => keepLook(api, fresh),
       onLoggedOut: () => {
         session.set({ token: null })
         say('Log in again. Your unsent changes are safe on this device.')
@@ -132,7 +134,7 @@ function OpenShop({ user, shop }) {
   )
 
   const value = {
-    db, api, sync, user, shop, actions, finder,
+    db, api, sync, user, actions, finder,
     photoSearch: Boolean(photoSearch),
     isOwner: user.role === 'owner',
     items: items ?? new Map(),
@@ -218,7 +220,7 @@ function Tabs({ tab, problems, isOwner }) {
   const at = tabs.findIndex(([id]) => id === (under[tab] ?? tab))
   return (
     <nav className="tabs">
-      <img className="tabs-logo" src={brand.logo} alt="" />
+      <Logo className="tabs-logo" />
       <span className="glider" style={{ '--at': Math.max(0, at) }} aria-hidden />
       {tabs.map(([id, name, Icon]) => (
         <a

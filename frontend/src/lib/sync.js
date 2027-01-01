@@ -15,7 +15,7 @@ const wire = ({ op_id, op_type, payload, user_id, device_id, happened_at }) => (
   op_id, op_type, payload, user_id, device_id, happened_at,
 })
 
-export function createSync({ db, call, onLoggedOut, mayUpload = () => true, put = putFile }) {
+export function createSync({ db, call, onLoggedOut, onShop, mayUpload = () => true, put = putFile }) {
   let state = { busy: false, offline: false, trouble: null, lastSync: null, clockOff: false, photos: null }
   let running = null
   let again = false
@@ -114,6 +114,7 @@ export function createSync({ db, call, onLoggedOut, mayUpload = () => true, put 
         { key: 'photo_search', value: Boolean(data.photo_search) },
       ])
     })
+    onShop?.(data.shop)
   }
 
   function checkClock(serverTime) {

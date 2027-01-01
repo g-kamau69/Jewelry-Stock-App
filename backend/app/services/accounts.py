@@ -13,8 +13,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.errors import Problem, not_found
-from app.models import Login, Shop, User
-from app.schemas import LoginIn, LoginOut, MeOut, ShopOut, StaffEdit, StaffIn, UserOut, now
+from app.models import Login, User
+from app.schemas import LoginIn, LoginOut, MeOut, StaffEdit, StaffIn, UserOut, now
+from app.services import look
 from app.services.ops import Actor
 from app.services.tries import Tries
 
@@ -156,7 +157,7 @@ def log_out(db: Session, token: str) -> None:
 def me(db: Session, shop_id: UUID, user_id: UUID) -> MeOut:
     return MeOut(
         user=UserOut.model_validate(get_user(db, shop_id, user_id)),
-        shop=ShopOut.model_validate(db.get(Shop, shop_id)),
+        shop=look.shop_out(db, shop_id),
     )
 
 

@@ -6,6 +6,7 @@ import { people } from './people.js'
 import { products } from './products.js'
 import { reports } from './reports.js'
 import { searches } from './searches.js'
+import { shop } from './shop.js'
 
 export const createApi = (call) => ({
   files: files(call),
@@ -14,4 +15,5 @@ export const createApi = (call) => ({
   products: products(call),
   reports: reports(call),
   searches: searches(call),
+  shop: shop(call),
 })

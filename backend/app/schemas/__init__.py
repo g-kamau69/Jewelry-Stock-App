@@ -6,5 +6,6 @@ from app.schemas.photos import *
 from app.schemas.products import *
 from app.schemas.reports import *
 from app.schemas.sales import *
+from app.schemas.shops import *
 from app.schemas.stock import *
 from app.schemas.sync import *

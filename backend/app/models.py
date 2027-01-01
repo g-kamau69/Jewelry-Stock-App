@@ -50,7 +50,16 @@ class Shop(HasId, Base):
     __tablename__ = "shops"
 
     name: Mapped[str]
+    colour: Mapped[str | None]
     change_seq: Mapped[int] = mapped_column(BigInteger, server_default=FetchedValue())
+
+
+class ShopPicture(InShop, Base):
+    __tablename__ = "shop_pictures"
+
+    kind: Mapped[str]
+    content_type: Mapped[str]
+    data: Mapped[bytes]
 
 
 class User(InShop, Base):
