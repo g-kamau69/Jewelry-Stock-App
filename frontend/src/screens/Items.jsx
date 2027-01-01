@@ -1,6 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, CloudUpload, LayoutGrid, List } from 'lucide-react'
 import { useWide } from '../hooks/useWide.js'
+import { look } from '../lib/look.js'
 import { settings } from '../lib/local.js'
 import { money } from '../lib/money.js'
 import { go } from '../lib/router.js'
@@ -27,6 +28,7 @@ const has = (status) => {
 
 export default function Items() {
   const shop = useShop()
+  const { name } = look.use()
   const { items, categories, isOwner, loading } = shop
   const line = useSyncLine(shop)
   const [text, setText] = useState('')
@@ -60,7 +62,7 @@ export default function Items() {
   return (
     <section className="items">
       <header className="items-head">
-        <h1>{shop.shop.name}</h1>
+        <h1>{name}</h1>
         <div className="sync-line">
           <button onClick={() => shop.sync.run()} aria-label={`${line.text}. Sync now`}>
             {line.text}

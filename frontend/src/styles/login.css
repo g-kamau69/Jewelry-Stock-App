@@ -4,7 +4,10 @@
 .login { max-width: 420px; min-height: 100dvh; margin: 0 auto; padding: max(9dvh, calc(var(--above) + 16px)) 24px 32px; display: grid; align-content: start; gap: 28px; }
 .login header { display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--main); }
 .login h1 { margin-top: 14px; }
-.login header img { width: 260px; max-width: 100%; height: auto; }
+.login header img { width: 260px; max-width: 100%; height: auto; max-height: 130px; object-fit: contain; }
+.logo-name { font-weight: 700; line-height: 1.2; color: var(--main); text-wrap: balance; overflow-wrap: anywhere; }
+.login .logo-name { font-size: 1.75rem; }
+@media (prefers-color-scheme: dark) { .logo-dark { padding: 10px 14px; border-radius: 14px; background: #fff; } }
 .login form { display: grid; gap: 18px; }
 .with-button { position: relative; }
 .with-button input { padding-right: 52px; }
@@ -12,11 +15,14 @@
 .forgot { justify-self: end; margin: -14px 0 -8px; font-size: 0.9375rem; }
 .login .button-wide { margin-top: 6px; }
 .welcome { position: relative; min-height: 100dvh; display: grid; align-items: end; background: var(--velvet); color: #fff; }
-.welcome > img {
+.welcome > .welcome-art {
   position: absolute; inset: 0; width: 100%; height: 68dvh; object-fit: cover; object-position: 50% 30%;
   mask-image: linear-gradient(#000 74%, transparent); transform-origin: 50% 40%; animation: settle 1.1s var(--ease);
 }
 @keyframes settle { from { transform: scale(1.05); opacity: 0; } }
+.welcome:has(.welcome-plain) { background: var(--deep); }
+.welcome-plain { display: grid; place-items: center; color: #f3dfae; }
+.pendant { width: 34%; max-width: 190px; }
 .welcome-words > * { animation: rise 0.6s var(--glide) 0.2s backwards; }
 .welcome-words > :nth-child(2) { animation-delay: 0.27s; }
 .welcome-words > :nth-child(3) { animation-delay: 0.34s; }

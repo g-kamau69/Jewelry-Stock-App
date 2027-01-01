@@ -32,7 +32,7 @@ from app.schemas import (
     VoidIn,
     now,
 )
-from app.services import accounts, catalog, holds, sales
+from app.services import accounts, catalog, holds, look, sales
 from app.services.ops import Actor, run_op
 
 # op_type: (what does it, the shape of the payload, the id the payload must
@@ -132,6 +132,7 @@ def pull(db: Session, actor: Actor, since: int) -> PullOut:
     return PullOut(
         server_time=now(),
         next_since=latest,
+        shop=look.shop_out(db, actor.shop_id),
         categories=[CategoryOut.model_validate(row) for row in changed(Category)],
         channels=[ChannelOut.model_validate(row) for row in changed(Channel)],
         products=[ProductRow.model_validate(row) for row in changed(Product)],

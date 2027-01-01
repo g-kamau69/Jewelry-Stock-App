@@ -2,7 +2,7 @@
 // last sales channel. Each one can be watched by the screen.
 import { useSyncExternalStore } from 'react'
 
-function stored(key, fallback) {
+export function stored(key, fallback) {
   let value = fallback
   try {
     const text = localStorage.getItem(key)
@@ -18,9 +18,12 @@ function stored(key, fallback) {
   }
   const set = (changes) => {
     value = changes === null ? fallback : { ...value, ...changes }
-    if (changes === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, JSON.stringify(value))
-    listeners.forEach((listener) => listener())
+    try {
+      if (changes === null) localStorage.removeItem(key)
+      else localStorage.setItem(key, JSON.stringify(value))
+    } finally {
+      listeners.forEach((listener) => listener()) // also when the phone is full
+    }
   }
   return { get, set, subscribe, use: () => useSyncExternalStore(subscribe, get) }
 }

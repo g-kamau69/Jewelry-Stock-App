@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
-import { ChartNoAxesColumn, ChevronRight, ClipboardCheck, Download, FileSpreadsheet, LogOut, Settings as Gear, TriangleAlert, Users } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronRight, ClipboardCheck, Download, FileSpreadsheet, LogOut, Palette, Settings as Gear, TriangleAlert, Users } from 'lucide-react'
 import { unsent } from '../../lib/db.js'
+import { look } from '../../lib/look.js'
 import { lastSale, session } from '../../lib/local.js'
 import { giveFile } from '../../lib/native.js'
 import { go } from '../../lib/router.js'
@@ -9,6 +10,7 @@ import { say } from '../../components/Toast.jsx'
 import { Badge } from '../../components/Badge.jsx'
 import { Notice } from '../../components/Notice.jsx'
 import { Page } from '../../components/Page.jsx'
+import Look from './Look.jsx'
 import Problems from './Problems.jsx'
 import Settings from './Settings.jsx'
 import Staff from './Staff.jsx'
@@ -18,6 +20,7 @@ export default function More({ page }) {
   if (page === 'problems') return <Problems />
   if (page === 'settings') return <Settings />
   if (page === 'staff' && isOwner) return <Staff />
+  if (page === 'look' && isOwner) return <Look />
   return <Menu />
 }
 
@@ -34,8 +37,9 @@ function Row({ icon: Icon, onClick, children, end, disabled }) {
 }
 
 function Menu() {
-  const { shop, user, isOwner, problems, api, db, sync, photoQueue } = useShop()
+  const { user, isOwner, problems, api, db, sync, photoQueue } = useShop()
   const { photos } = useSyncExternalStore(sync.subscribe, sync.get)
+  const { name } = look.use()
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(null)
 
@@ -68,7 +72,7 @@ function Menu() {
 
   const waitingPhotos = photoQueue.length
   return (
-    <Page title={shop.name}>
+    <Page title={name}>
       <p className="hint">{user.name}, {isOwner ? 'owner' : 'staff'}</p>
       {waitingPhotos > 0 && (
         <Notice>
@@ -86,6 +90,7 @@ function Menu() {
         {isOwner && <Row icon={FileSpreadsheet} onClick={() => go('/import')}>Load from a spreadsheet</Row>}
         {isOwner && <Row icon={Download} onClick={exportFile} disabled={busy} end={<span />}>{busy ? 'Making the Excel file' : 'Export to Excel'}</Row>}
         {isOwner && <Row icon={Users} onClick={() => go('/more/staff')}>Staff</Row>}
+        {isOwner && <Row icon={Palette} onClick={() => go('/more/look')}>Shop look</Row>}
         <Row icon={Gear} onClick={() => go('/more/settings')}>Settings</Row>
         <Row icon={LogOut} onClick={askToLeave} end={<span />}>Log out</Row>
       </ul>

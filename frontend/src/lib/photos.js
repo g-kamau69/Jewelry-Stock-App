@@ -3,30 +3,35 @@
 const FULL = 1280
 const THUMB = 320
 
-async function draw(bitmap, longest) {
+async function draw(bitmap, longest, { type = 'image/jpeg', quality = 0.7 } = {}) {
   const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
   const pen = canvas.getContext('2d')
-  pen.fillStyle = '#fff' // behind see-through pictures
-  pen.fillRect(0, 0, canvas.width, canvas.height)
+  if (type === 'image/jpeg') {
+    pen.fillStyle = '#fff' // behind see-through pictures
+    pen.fillRect(0, 0, canvas.width, canvas.height)
+  }
   pen.imageSmoothingQuality = 'high'
   pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.7))
+  const blob = await new Promise((done) => canvas.toBlob(done, type, quality))
   canvas.width = canvas.height = 0 // gives the memory back at once
   if (!blob) throw new Error('This photo could not be read')
   return blob
 }
 
-/** A picked file -> { id, full, thumb, taken_at }. */
-export async function shrink(file) {
-  let bitmap
+async function open(file) {
   try {
-    bitmap = await createImageBitmap(file)
+    return await createImageBitmap(file)
   } catch {
     throw new Error('This photo could not be read')
   }
+}
+
+/** A picked file -> { id, full, thumb, taken_at }. */
+export async function shrink(file) {
+  const bitmap = await open(file)
   try {
     return {
       id: crypto.randomUUID(),
@@ -51,6 +56,56 @@ export async function shrinkAll(files) {
     }
   }
   return { photos, failed }
+}
+
+// ---- The look of the shop ----
+
+const LOOK_BYTES = 400_000 // the server takes no more
+
+/** The first try that is small enough. */
+async function fit(file, tries) {
+  const bitmap = await open(file)
+  try {
+    for (const [longest, options] of tries) {
+      const picture = await draw(bitmap, longest, options)
+      if (picture.size <= LOOK_BYTES) return picture
+    }
+  } finally {
+    bitmap.close()
+  }
+  throw new Error('This picture is too big')
+}
+
+const PNG = { type: 'image/png' } // keeps a see-through background
+export const shrinkLogo = (file) => fit(file, [[1000, PNG], [600, PNG], [800, {}]])
+export const shrinkWelcome = (file) => fit(file, [[FULL, {}], [FULL, { quality: 0.5 }], [960, { quality: 0.5 }]])
+
+/** A picture as text, so it can be kept next to the settings. */
+export async function asText(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let text = ''
+  for (let at = 0; at < bytes.length; at += 8192) text += String.fromCharCode(...bytes.subarray(at, at + 8192))
+  return `data:${file.type};base64,${btoa(text)}`
+}
+
+/** Dark lines with nothing behind them can not be seen in dark mode. */
+export async function isDarkLogo(file) {
+  if (file.type !== 'image/png' && file.type !== 'image/webp') return false
+  const bitmap = await open(file)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const pen = canvas.getContext('2d', { willReadFrequently: true })
+  pen.drawImage(bitmap, 0, 0, 64, 64)
+  bitmap.close()
+  const { data } = pen.getImageData(0, 0, 64, 64)
+  let solid = 0
+  let dark = 0
+  for (let at = 0; at < data.length; at += 4) {
+    if (data[at + 3] < 128) continue
+    solid += 1
+    if (0.3 * data[at] + 0.59 * data[at + 1] + 0.11 * data[at + 2] < 90) dark += 1
+  }
+  return solid < 64 * 64 * 0.95 && dark > solid * 0.25
 }
 
 // ---- Showing small pictures ----

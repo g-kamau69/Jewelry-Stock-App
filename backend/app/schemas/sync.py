@@ -10,6 +10,7 @@ from app.schemas.holds import HoldOut
 from app.schemas.photos import PhotoOut
 from app.schemas.products import CategoryOut, ProductRow, VariantOut
 from app.schemas.sales import ChannelOut
+from app.schemas.shops import ShopOut
 
 
 class Op(BaseModel):
@@ -41,6 +42,7 @@ class PushOut(BaseModel):
 class PullOut(BaseModel):
     server_time: datetime
     next_since: int
+    shop: ShopOut  # so a new look reaches every phone
     categories: list[CategoryOut]
     channels: list[ChannelOut]
     products: list[ProductRow]

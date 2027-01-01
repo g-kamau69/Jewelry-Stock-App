@@ -37,6 +37,8 @@ PostgreSQL and a phone app that works offline.
   text.
 - Keep names as they were typed. React shows them as text, so there is no need to
   strip characters. Never use dangerouslySetInnerHTML.
+- The type of a shop's logo or photo is read from the file itself. Owners can send
+  PNG, JPEG and WebP up to 400 KB. SVG is refused, because it can carry code.
 - A spreadsheet can lie about its size: check the unpacked size too. In exports,
   text stays text and is never a formula.
 

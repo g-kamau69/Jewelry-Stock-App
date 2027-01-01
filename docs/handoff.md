@@ -47,8 +47,8 @@ The rules are in rules.md and the full design is in phase1-design.md. Also:
   settings, all working offline. The same `docker compose up` command serves
   it at http://127.0.0.1:8080. Add `--build` after changing the code.
 - Phone app tests: in frontend, `npm install` once, then `npm test`.
-- The shop's look (name, logo, welcome photo, colours) lives in
-  frontend/src/brand/.
+- Each shop has its own look: name, colour, logo and welcome photo. The owner
+  sets it under More, Shop look. See "The look of a shop" below.
 - The styles are in frontend/src/styles, one file for each part. The laptop
   layout is laptop.css.
 - Screens reach the server only through frontend/src/api, one file for each area.
@@ -68,6 +68,19 @@ The rules are in rules.md and the full design is in phase1-design.md. Also:
 - Half-finished forms are kept as drafts. Later, AI suggestions (item details
   from a photo, a restock from an invoice) can fill the same drafts, and she
   confirms them on the same screens.
+
+## The look of a shop
+- The server keeps it: shops.colour and the shop_pictures table (migration 0007).
+  It comes with every sync, and each phone keeps a copy (lib/look.js), so the
+  login page shows it too, also after logging out.
+- A phone that nobody has logged in on does not know the shop yet. It shows the
+  plain look in frontend/src/brand/, called "Jewelry stock" until the app has a
+  name of its own.
+- The owner picks one colour. lib/palette.js makes the other shades from it and
+  keeps words readable in light and dark mode.
+- Migration 0007 gave the shops that were already there the look that was built
+  into the app before. A new shop starts plain.
+- The Android app's name and icon are still the same for every shop.
 
 ## Added 2027-01-01
 - Each size in each colour has its own count (lib/colours.js, migration 0004).
