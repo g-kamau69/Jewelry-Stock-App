@@ -46,6 +46,8 @@ jobs:
         with: { python-version: "3.13" }
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
-      - run: pipx run pip-audit -r backend/requirements-ai.txt
+      # CVE-2026-137940 is in Pillow's ImageMath, which we never use. Remove this
+      # exception when Pillow 13.1.0 is out.
+      - run: pipx run pip-audit -r backend/requirements-ai.txt --ignore-vuln CVE-2026-137940
       - run: npm audit --omit=dev
         working-directory: frontend

@@ -85,5 +85,7 @@ PostgreSQL and a phone app that works offline.
 - Someone who knows a phone number can lock its login on purpose. Phones that are
   already logged in keep working.
 - Our own backups are not set up yet.
+- Pillow 13.0.0, used only by the photo worker, can be crashed through ImageMath
+  (CVE-2026-137940). We do not use ImageMath. Update to 13.1.0 when it is out.
 - PostgreSQL's row-level security, a second wall between shops, comes with
   phase 5.
